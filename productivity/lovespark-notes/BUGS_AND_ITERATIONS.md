@@ -1,5 +1,19 @@
 # Bugs & Iterations — Notes & Checklists - LoveSpark
 
+## 2026-12-05 — v1.0.47 — Command palette is a real modal dialog; calendar keeps focus; strict gate
+
+**Problem:** `ls-check --strict` failed A11Y-KI004 (four low-opacity rules in `app/app.css`) and A11Y-LIVE (six elements updated by script with nothing for a screen reader). Reading the code behind them: the command palette was a plain `div` overlay (no dialog role, no name, Tab left it for the page behind, focus was not returned on close) and its result list had no roles, so arrowing through it said nothing; the calendar's month buttons were rebuilt on every click, which dropped focus to `<body>` after "Next month" and announced no month; the date-group count (`.date-group-count`, opacity 0.7) measured 2.1-3.2:1 in all four themes and its "Today" label 3.05 (Retro) / 3.87 (Beige).
+**Root cause:** the palette's keyboard model (focus stays in the field, arrows move an active row) was built without the ARIA that says so; the calendar re-renders by `textContent = ''`; the muted look of the count came from `opacity` on top of a muted token that already failed in Retro and Beige.
+**Fix:**
+- Palette: `role="dialog"`, `aria-modal="true"`, `aria-label="Command palette"`; the search field is a `combobox` controlling a `listbox` of `option`s, with `aria-activedescendant` and `aria-selected` following the arrow keys; a visually hidden `role="status"` line gives the number of results as you type ("17 commands", "No commands"); Tab stays in the dialog; focus goes back to where it was on close.
+- Calendar: month changes go through `changeCalendarMonth()`, which re-renders and puts focus back on the button pressed and writes the month to a visually hidden `role="status"` line; the grid is a `group` labelled "Calendar".
+- Date-group label and count: `--date-group-ink` per theme (Retro #6A2444 5.9:1, Beige #7a5f3a 4.9:1, Dark and Slate `--ls-text-muted`), no opacity.
+- Backlinks panel: a labelled region ("Linked from").
+- Waivers, each read in the code: `.note-item.dragging` (only while a drag is held), `.no-selection-mascot` and `.guide-mascot` (images); `#calendarWrap` (a section that comes and goes with the category picked), `#guideStats` (filled once as the guide opens), `#backlinksPanel` (page content of the open note), `#commandPalette` (dialog backdrop; focus moving in announces it), `#commandList` (listbox announced through activedescendant and `#commandStatus`), `#miniCalendar` (month announced by `#calStatus`).
+**Verified (headless Chromium):** `ls-check --strict` 2 fail -> 0 (38 pass). Palette/calendar probe (scratch script, keyboard only): 14 OK on 1.0.47 (dialog role/modal/name, focus in, combobox -> listbox 17/17 options, activedescendant follows ArrowDown, count follows typing, no stale activedescendant on 0 results, Tab stays, Escape closes and focus returns, Next/Previous month keep focus and announce "January 2027"); on 1.0.46 it stops at the missing status line. `contrast.py` 159 -> 153 below ratio: the date-group count (4 themes) and label (Retro, Beige) are gone, nothing new. `probe_oct_b.py` notes probes 7 OK (incl. notes-draft-resume, notes-empty-reuse). Sweep: 0 overlaps, 0 sideways, 0 clipped, gate 0; the only console errors are the unshipped `index.html` prototype's (26, as before).
+**Not fixed (found while reading):** calendar day cells with notes and backlink items are clickable `div`s that a keyboard cannot reach.
+**Files:** `app/app.html`, `app/app.js`, `app/app.css`, `manifest.json` (1.0.46 -> 1.0.47).
+
 ## 2026-12-05 — v1.0.46 — The popup reopens the note you were writing
 
 **Problem:** Type a note in the popup, close it, open it again a moment later: an empty popup. The note was saved, but it could only be found in the full app, and what you typed next went into a second note.

@@ -17,6 +17,7 @@ function toggleTheme() {
 document.getElementById('btnDarkMode').addEventListener('click', toggleTheme);
 
 // The footer shows the installed version, read from the manifest so it cannot go stale.
+// ls-check-ok A11Y-LIVE #appVersion: written once while the page loads (the manifest version); page content, not a status message
 const appVersion = document.getElementById('appVersion');
 if (appVersion) appVersion.textContent = 'v' + browser.runtime.getManifest().version;
 

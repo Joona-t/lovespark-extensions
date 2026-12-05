@@ -38,6 +38,12 @@ body {
 body.theme-beige,
 body.theme-slate { --cbb-strong: var(--ls-btn-hover-bg); }
 body.theme-beige { --cbb-ink: var(--ls-btn-hover-bg); }
+/* Brand line in the footer: the muted token where it passes AA on the theme's darkest
+   background (Dark 5.6:1, Slate 5.9:1), the body ink where muted does not (Retro 4.1:1,
+   Beige 4.1:1 at 9.5px would fail 4.5:1). */
+body { --cbb-brand: var(--ls-text-dark); }
+body.theme-dark,
+body.theme-slate { --cbb-brand: var(--ls-text-muted); }
 
 body {
   width: 320px;
@@ -244,7 +250,7 @@ footer {
   transition: opacity 0.15s;
 }
 .footer-link:hover { opacity: 0.7; }
-.footer-brand { font-size: 9.5px; color: var(--ls-text-muted); opacity: 0.8; }
+.footer-brand { font-size: 9.5px; color: var(--cbb-brand); }
 
 /* ── Theme: Dark (LoveSpark Noir) ─────────────────────── */
 body.theme-dark {

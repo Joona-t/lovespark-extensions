@@ -41,15 +41,25 @@ function applyState(data) {
   renderWhitelist();
 }
 
-// ── Enable toggle ─────────────────────────────────────────────────────────────
-toggleEnabled.addEventListener('change', () =>
-  chrome.runtime.sendMessage({ type: 'SET_ENABLED', enabled: toggleEnabled.checked })
-);
+// ── Toggles ───────────────────────────────────────────────────────────────────
+// A toggle shows what is saved. If the worker cannot be reached, or answers with an
+// error (background.js replies { error } when a handler throws), the toggle goes back.
+async function saveToggle(input, msg) {
+  const wanted = input.checked;
+  try {
+    const res = await chrome.runtime.sendMessage(msg);
+    if (!res || res.error) throw new Error((res && res.error) || 'no reply');
+  } catch (e) {
+    input.checked = !wanted;
+    console.warn('[IDWC] setting not saved:', e.message);
+  }
+}
 
-// ── Auto-decline toggle ───────────────────────────────────────────────────────
+toggleEnabled.addEventListener('change', () =>
+  saveToggle(toggleEnabled, { type: 'SET_ENABLED', enabled: toggleEnabled.checked }));
+
 toggleAutoDecl.addEventListener('change', () =>
-  chrome.runtime.sendMessage({ type: 'SET_AUTO_DECLINE', autoDecline: toggleAutoDecl.checked })
-);
+  saveToggle(toggleAutoDecl, { type: 'SET_AUTO_DECLINE', autoDecline: toggleAutoDecl.checked }));
 
 // ── Dark popup ────────────────────────────────────────────────────────────────
 // Writes the same `theme` key the popup's Change Theme menu uses (the old darkMode key

@@ -1,3 +1,11 @@
+// Every file that a page, the content script or the service worker loads as a classic
+// script shares one top-level scope (<script> tags, the content_scripts "js" list,
+// importScripts in background-worker.js, Firefox's background.scripts). core.js keeps all
+// of its names inside this function and hands them out only as globalThis.LoveSparkCore,
+// so a later file's `const { CATEGORIES, ... } = globalThis.LoveSparkCore` cannot collide
+// with them. Before 2.0.40 they were top-level consts: background.js and content.js
+// stopped at load with "SyntaxError: Identifier ... has already been declared".
+(function () {
 'use strict';
 
 const CATEGORIES = Object.freeze([
@@ -194,3 +202,4 @@ const api = {
 };
 if (typeof globalThis !== 'undefined') globalThis.LoveSparkCore = api;
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})();

@@ -1,6 +1,6 @@
 # Submit: Pomodoro Focus Timer & ADHD Study Tool by LoveSpark
 
-> One-page quickstart for **v1.1.48**. Submit in ~5 min without re-reading `CWS-LISTING.md`.
+> One-page quickstart for **v1.1.49**. Submit in ~5 min without re-reading `CWS-LISTING.md`.
 > Repo: https://github.com/Joona-t/lovespark-extensions/tree/main/neurodivergent/lovespark-focus
 
 ## CWS form field → source
@@ -32,7 +32,7 @@
 
 **Pre-submit checkboxes** (tick during upload):
 
-- [ ] Version is bumped (**1.1.48**)
+- [ ] Version is bumped (**1.1.49**)
 - [ ] Permissions match justifications
 - [ ] Privacy form all "Not collected"
 - [ ] Privacy policy URL set

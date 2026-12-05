@@ -70,9 +70,12 @@
         <div class="sidebar-label">Tags</div>
         <div class="tag-filter-list" id="tagFilterList"></div>
       </div>
+      <!-- ls-check-ok A11Y-LIVE #calendarWrap: a sidebar section shown in every category except Trash; it appears or goes with the category the person picks, so it is page content, not a status message -->
+      <!-- ls-check-ok A11Y-LIVE #miniCalendar: the month grid is rebuilt when the person changes month or picks a day; the new month is announced by #calStatus (role="status") and focus is put back on the button pressed -->
       <div class="calendar-wrap" id="calendarWrap" style="display:none">
-        <div class="sidebar-label">Calendar</div>
-        <div class="mini-calendar" id="miniCalendar"></div>
+        <div class="sidebar-label" id="calendarLabel">Calendar</div>
+        <div class="mini-calendar" id="miniCalendar" role="group" aria-labelledby="calendarLabel"></div>
+        <div class="visually-hidden" id="calStatus" role="status" aria-live="polite"></div>
       </div>
       <div class="notes-list" id="notesList"></div>
     </aside>
@@ -206,6 +209,7 @@
 
         <div class="guide-section">
           <div class="guide-section-label">Your Stats</div>
+          <!-- ls-check-ok A11Y-LIVE #guideStats: filled once each time the guide opens, as it opens (one local storage read); it is content of the guide the person reads, not a status message -->
           <div class="guide-stats" id="guideStats">Loading...</div>
         </div>
 
@@ -217,11 +221,16 @@
     </div>
   </div>
 
-  <!-- Command Palette -->
+  <!-- Command Palette: a modal dialog holding a combobox (the search field) that owns a
+       listbox (the results); the arrow keys move the active option while focus stays in
+       the field, so the field points at it with aria-activedescendant. -->
+  <!-- ls-check-ok A11Y-LIVE #commandPalette: the modal dialog's backdrop; opening it moves focus into the dialog's search field, which announces the dialog, so it is not a live region -->
+  <!-- ls-check-ok A11Y-LIVE #commandList: a listbox; the active option is announced through aria-activedescendant on the search field and the number of results through #commandStatus (role="status") -->
   <div class="command-palette-overlay" id="commandPalette" style="display:none">
-    <div class="command-palette">
-      <input type="text" id="commandSearch" aria-label="Command" placeholder="Type a command..." autocomplete="off">
-      <div class="command-list" id="commandList"></div>
+    <div class="command-palette" role="dialog" aria-modal="true" aria-label="Command palette">
+      <input type="text" id="commandSearch" role="combobox" aria-label="Command" aria-expanded="true" aria-controls="commandList" aria-autocomplete="list" placeholder="Type a command..." autocomplete="off">
+      <div class="command-list" id="commandList" role="listbox" aria-label="Commands"></div>
+      <div class="visually-hidden" id="commandStatus" role="status" aria-live="polite"></div>
     </div>
   </div>
 </div>

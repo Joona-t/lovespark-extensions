@@ -189,3 +189,25 @@ could not fail or did not look (a sweep that never opened one popup, a probe in 
 that was not strict, an audit that never listed pull requests), each found late by hand -> fix: each now has a check
 that failed first; next automation: `contrast.py` and the popup-height count into the release gate, so a contrast or
 height regression holds a release instead of waiting for a sweep to be read.
+
+## 2026-12-05: ITER-004: Strict gate, 20 of 20 store folders clean
+
+**Result.** `ls-check --strict` (the rule before a store submission) on the 20 store folders: 45 not passed in 15 folders this morning, 0 now. Branch `fleet/2026-12-strict-gate`, 13 commits. Nothing uploaded.
+
+**How the 45 were resolved.**
+- 21 were rule false alarms, fixed in the checker, not waived in the folders: toolkit `lovespark-a11y-toolkit` 0.1.7, entry LS-6 (A11Y-LIVE, A11Y-KI004, SEC-SENDMSG, MV3-STORAGE-KEY now read structure instead of lines; seven tests failed first; old and new rules over all 115 folders, every removed finding has a named reason). Waivers now exist and need a reason: `ls-check-ok RULE-ID: reason` / `ls-check-ok RULE-ID #id: reason`.
+- 24 were real, fixed by two Opus agents (one folder set each) and verified by my own runs before each commit: Flappy Waifu 1.0.43, Pomodoro 1.1.49, Anti-Doomscroll 0.1.40, Read Aloud (CHANGELOG only), Are You Cooked 2.1.38, Cookie Banner Blocker 1.0.41, Link Cleaner 1.0.10, Popup Blocker 1.0.5, Reddit ad blocker 1.0.32, Notes 1.0.47, Sponsor Skip 2.0.40. 16 waivers in all, each naming what the element is (an image, an aria-hidden icon, a drag state, a value written once at load, a dialog or listbox that announces itself).
+- Browser contrast check, before -> after (texts below AA, upper bound): Flappy 85 -> 79, Pomodoro 426 -> 412, Cookie 46 -> 40, Popup Blocker 21 -> 11, Notes 159 -> 153, Sponsor Skip 62 -> 60, Link Cleaner and Reddit unchanged; none added anywhere.
+
+**Found on the way: Sponsor Skip did not run at all in Chromium** (worker never answered, content script never ran on YouTube): `core.js` declared top-level names that `background.js` and `content.js` declared again, and scripts sharing one scope stop at the second declaration. In the repo since the first import (2026-10-08); the 2.0.37 package saved for the store has it too; whether the rejected store version 2.0.36 has it is unverified. Fixed in 2.0.40.
+
+**Mistakes, with the check that now catches each.**
+1. *A probe that could not fail, again (repeat of ITER-003 mistake 9).* `probes.py sponsor-skip` was written for exactly this defect but read errors from `chrome://extensions` (headless Chromium never lists a worker's start-up error) and took "worker registered" as "worker running", so ITER-003 reported Sponsor Skip 2.0.39 as verified. Check: the probe now asks the worker (`ping`) and the content script (`getPageState`); DEFECT on 2.0.39, OK on 2.0.40.
+2. *The sweep's "113 folders load with no runtime error" (ITER-003, PR 15) was not true for Sponsor Skip*, for the same reason. Check: `tools/fleet-test/shared_scope.cjs`, run by the sweep for every folder (`scope_redeclared`): it found all three places on 2.0.39 and none on 2.0.40 or the other 114 folders.
+3. *The contrast check ignored opacity*, so text dimmed with `opacity` was measured at full strength (Pomodoro footer passed in Dark; really 2.59:1). Check: `contrast.py` paints opacity on the text and every ancestor.
+
+**Found, not fixed.** Pomodoro gradient themes: most text still fails in the contrast model (about 84 to 96 per theme), and its PRIVACY.md says only LoveSpark Planner and Mission Control can request data while `background.js` answers `EXPORT_STATE` from any extension once Companion Apps is on. Sponsor Skip `tests/check-package.js` custody check fails on `lib/lovespark-footer.css` (shared-library sync without updating `evidence/preexisting-lib.sha256`); `saveModes()` still drops a failed save. Notes: calendar day cells and backlink items are `div`s a keyboard cannot reach. Read Aloud: a shared-library sync changed six packaged files with no version bump (recorded under Unreleased). 8 LICENSE files elsewhere in the fleet still spell the surname "Tyrinoksa" (4 corrected here: Pomodoro, Link Cleaner, Popup Blocker, Reddit ad blocker).
+
+**Run record.** Two Opus agents: set A 282,259 tokens (134 tool calls), set B 276,115 tokens (128 tool calls); the session's own tokens are not known. Every agent result was re-run by me: strict check, contrast before/after, sweep, 82 probes (0 DEFECT, 0 SKIP), agent B's switch probe (14 DEFECT on main, 22 OK) and Notes probe (crashes on main, 14 OK), screenshots looked at in solid and gradient themes.
+
+RSI: 45 strict failures held every store folder -> top loss was a check claiming what it could not see (chrome://extensions errors, registration as liveness, opacity) -> fixed by checks that ask the running code and paint what the browser paints; next automation: run `shared_scope.cjs` in the commit hook, not only the sweep.

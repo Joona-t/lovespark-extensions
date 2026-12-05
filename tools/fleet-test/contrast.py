@@ -17,11 +17,14 @@ theme is chosen by clicking that option):
   Needed ratio: 4.5:1, or 3:1 for large text (24 px, or 18.66 px bold).
 
 Not counted: text inside disabled controls (WCAG exempts it), text with no letter or
-digit (separators, emoji), placeholder text, images. Limits: an ancestor's opacity or
-a background image that is a picture is not modelled, and on a gradient the worst
-colour stop is used wherever the text sits, so a text on the light end of a gradient
-can be listed although it passes there. The count is an upper bound on the declared
-colours, not a measurement of the rendered pixels.
+digit (separators, emoji), placeholder text, images. `opacity` is modelled, on the text's
+own element and on every ancestor (added 2026-12-05, calibrated on the Pomodoro 1.1.48
+footer: muted text at opacity 0.6 or 0.7, which the check passed in the Dark and Slate
+themes and listed at 4.10:1 in Beige; painted with its opacity it is 2.59, 3.01 and
+2.16:1 on the settings page). Limits: a background image that is a picture is not
+modelled, and on a gradient the worst colour stop is used wherever the text sits, so a
+text on the light end of a gradient can be listed although it passes there. The count
+is an upper bound on the declared colours, not a measurement of the rendered pixels.
 
 Usage (through the test queue, headless):
   python locked.py contrast.py                       # every folder in store-items.json
@@ -50,22 +53,37 @@ CONTRAST_JS = r"""
     return 0.2126*f(c.r) + 0.7152*f(c.g) + 0.0722*f(c.b); };
   const ratio = (a, b) => { const l1 = lum(a), l2 = lum(b); return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05); };
   const WHITE = {r: 255, g: 255, b: 255, a: 1};
-  const backgrounds = (el) => {
-    const layers = [];
-    for (let e = el; e; e = e.parentElement) {
-      const cs = getComputedStyle(e);
-      const clipText = (cs.webkitBackgroundClip || cs.backgroundClip) === 'text';
-      const img = cs.backgroundImage, col = parse(cs.backgroundColor);
-      if (!clipText && img && img !== 'none' && img.includes('gradient')) { const st = stops(img); if (st.length) layers.push(st); }
-      if (col && col.a > 0) layers.push([col]);
-    }
-    let cands = [WHITE];
-    for (let i = layers.length - 1; i >= 0; i--) {
-      const next = [];
-      for (const under of cands) for (const top of layers[i]) next.push(over(top, under));
-      cands = next.slice(0, 64);
-    }
-    return cands;
+  const mix = (c, back, o) => ({r: c.r*o + back.r*(1-o), g: c.g*o + back.g*(1-o), b: c.b*o + back.b*(1-o), a: 1});
+  // Worst ratio of the text colours fgs drawn in el. Walks from the page root down to el
+  // and paints the way the browser does: each element's background colour, then its
+  // gradient (every stop is tried), then its children; an element with opacity below 1 is
+  // painted as one group (its backgrounds and the text together) and that group is then
+  // blended over what was behind it. So text dimmed with `opacity`, on itself or on any
+  // ancestor, is measured as dim as it is drawn.
+  const worstRatio = (el, fgs, skipOwnBackground) => {
+    const chain = []; for (let e = el; e; e = e.parentElement) chain.unshift(e);
+    const paint = (i, back) => {   // -> [[background, text]] as seen from outside chain[i]
+      if (i === chain.length) return fgs.map(f => [back, over(f, back)]);
+      const cs = getComputedStyle(chain[i]);
+      let backs = [back];
+      if (!(skipOwnBackground && i === chain.length - 1)) {
+        const col = parse(cs.backgroundColor);
+        if (col && col.a > 0) backs = backs.map(b => over(col, b));
+        const clip = (cs.webkitBackgroundClip || cs.backgroundClip) === 'text';
+        const img = cs.backgroundImage;
+        if (!clip && img && img !== 'none' && img.includes('gradient')) {
+          const st = stops(img);
+          if (st.length) backs = backs.flatMap(b => st.map(s => over(s, b)));
+        }
+      }
+      let out = backs.slice(0, 64).flatMap(b => paint(i + 1, b)).slice(0, 64);
+      const o = parseFloat(cs.opacity);
+      if (o < 1) out = out.map(([bg, fg]) => [mix(bg, back, o), mix(fg, back, o)]);
+      return out;
+    };
+    let worst = 99;
+    for (const [bg, fg] of paint(0, WHITE)) worst = Math.min(worst, ratio(fg, bg));
+    return worst;
   };
   const out = [], seen = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -85,9 +103,7 @@ CONTRAST_JS = r"""
     const clipText = (cs.webkitBackgroundClip || cs.backgroundClip) === 'text';
     let fgs = clipText ? stops(cs.backgroundImage) : [];
     if (!fgs.length) { const c = parse(cs.color); if (!c) continue; fgs = [c]; }
-    let worst = 99;
-    for (const bg of backgrounds(clipText ? el.parentElement || el : el))
-      for (const f of fgs) worst = Math.min(worst, ratio(over(f, bg), bg));
+    const worst = worstRatio(el, fgs, clipText);
     const px = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
     const need = (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5;
     if (worst < need - 0.005) out.push({

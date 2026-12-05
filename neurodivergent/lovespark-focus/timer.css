@@ -16,6 +16,11 @@
   --ls-white: #FFFFFF;
   --ls-text-dark: #5C1A36;
   --ls-text-muted: #9E4D6E;
+  /* Quiet text (footer, completed tasks): reaches 4.5:1 on this theme's page and
+     cards. The gradient themes run from light to dark, where no one colour can, so
+     there the quiet text sits on its own surface. */
+  --ls-quiet-text: #662242;
+  --ls-quiet-surface: transparent;
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 69, 124, 0.3);
   --ls-glow-strong: 0 0 24px rgba(232, 69, 124, 0.45);
@@ -408,27 +413,35 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 }
 
 .task-item.completed .task-text {
+  color: var(--ls-quiet-text);
   text-decoration: line-through;
-  opacity: 0.5;
+}
+
+/* Gradient themes: task rows sit on their own surface (see --ls-quiet-surface), so the
+   task text, its count and the drag handle can be read wherever the row lands. */
+body.theme-pink .task-item,
+body.theme-orange .task-item,
+body.theme-warmBrown .task-item {
+  background: var(--ls-quiet-surface);
 }
 
 .task-item.dragging {
+  /* ls-check-ok A11Y-KI004: only while a row is held by the pointer mid-drag (timer.js startDrag adds .dragging, the drop removes it); the row is never read in this state */
   opacity: 0.5;
   transform: scale(0.98);
 }
 
 .drag-handle {
   cursor: grab;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   font-size: 14px;
   flex-shrink: 0;
   user-select: none;
   padding: 0 2px;
-  opacity: 0.5;
-  transition: opacity 0.15s;
+  transition: color 0.15s;
 }
 
-.drag-handle:hover { opacity: 1; }
+.drag-handle:hover { color: var(--ls-text-dark); }
 .drag-handle:active { cursor: grabbing; }
 
 .task-checkbox {
@@ -483,7 +496,7 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 
 .task-pomo-count {
   font-size: 11px;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   flex-shrink: 0;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -767,9 +780,17 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 .footer {
   text-align: center;
   font-size: 11px;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   padding: 16px;
-  opacity: 0.7;
+}
+
+/* Gradient themes: the footer line sits on its own surface (see --ls-quiet-surface). */
+body.theme-pink .footer #footer-version,
+body.theme-orange .footer #footer-version,
+body.theme-warmBrown .footer #footer-version {
+  background: var(--ls-quiet-surface);
+  border-radius: var(--ls-radius-sm);
+  padding: 4px 12px;
 }
 
 /* ── Theme Dropdown ── */
@@ -890,6 +911,8 @@ body.theme-dark {
   --ls-white: #f0e6f6;
   --ls-text-dark: #f0e6f6;
   --ls-text-muted: #9b7aac;
+  --ls-quiet-text: var(--ls-text-muted);
+  --ls-quiet-surface: transparent;
   --ls-text-white: #ffffff;
   --ls-glow: 0 0 20px rgba(255, 110, 180, 0.35), 0 0 60px rgba(255, 110, 180, 0.15);
   --ls-glow-strong: 0 0 20px #ff6eb4, 0 0 40px rgba(255, 110, 180, 0.55);
@@ -926,6 +949,8 @@ body.theme-beige {
   --ls-white: #5c4a2a;
   --ls-text-dark: #5c4a2a;
   --ls-text-muted: #8b6f47;
+  --ls-quiet-text: #735c38;
+  --ls-quiet-surface: transparent;
   --ls-text-white: #f5efe0;
   --ls-glow: 0 3px 12px rgba(139, 111, 71, 0.25);
   --ls-glow-strong: 0 3px 12px rgba(139, 111, 71, 0.4);
@@ -950,6 +975,8 @@ body.theme-slate {
   --ls-white: #ececec;
   --ls-text-dark: #ececec;
   --ls-text-muted: #9a9a9a;
+  --ls-quiet-text: var(--ls-text-muted);
+  --ls-quiet-surface: transparent;
   --ls-text-white: #ececec;
   --ls-glow: 0 2px 8px rgba(0, 0, 0, 0.25);
   --ls-glow-strong: 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -973,6 +1000,8 @@ body.theme-pink {
   --ls-white: #3A1528;
   --ls-text-dark: #3A1528;
   --ls-text-muted: #B87A95;
+  --ls-quiet-text: #3A1528;
+  --ls-quiet-surface: rgba(255, 240, 245, 0.85);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 69, 124, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 69, 124, 0.5);
@@ -994,6 +1023,8 @@ body.theme-orange {
   --ls-white: #2E1505;
   --ls-text-dark: #2E1505;
   --ls-text-muted: #A07040;
+  --ls-quiet-text: #2E1505;
+  --ls-quiet-surface: rgba(255, 244, 230, 0.85);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 93, 32, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 93, 32, 0.5);
@@ -1015,6 +1046,8 @@ body.theme-warmBrown {
   --ls-white: #F5E6D0;
   --ls-text-dark: #F5E6D0;
   --ls-text-muted: #8B7355;
+  --ls-quiet-text: #F5E6D0;
+  --ls-quiet-surface: rgba(18, 8, 4, 0.8);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 131, 74, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 131, 74, 0.5);

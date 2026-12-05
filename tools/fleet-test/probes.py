@@ -47,27 +47,45 @@ def runtime_errors(ctx) -> list[str]:
 
 def probe_sponsor_skip(base: str):
     """findings/lovespark-sponsor-skip.md P0-1/P0-2: the same names are declared twice,
-    so the content script and the service worker stop with a SyntaxError."""
+    so the content script and the service worker stop with a SyntaxError.
+
+    Asks both scripts a question instead of reading errors (2026-12-05): headless Chromium
+    does not list a worker's start-up error on chrome://extensions, and a worker whose
+    script threw is still registered, so the first version of this probe said OK on the
+    broken 2.0.39. Now: the worker must answer `ping` from the extension's own page, and
+    the content script must answer `getPageState` on a YouTube watch page (served locally
+    under the youtube.com address, so no network is needed)."""
     name = "sponsor-skip scripts run"
     ext = ext_dir("sponsor-skip", "productivity/lovespark-sponsor-skip")
+    ask = """(msg) => Promise.race([msg(), new Promise(r => setTimeout(() => r('timeout'), 3000))])"""
     with browser(ext) as (ctx, _):
-        sw_ok = extension_id(ctx, 8) is not None
-        page = ctx.new_page()
-        try:
-            page.goto("https://www.youtube.com/watch?v=jNQXAC9IVRw", wait_until="domcontentloaded", timeout=30000)
-            page.wait_for_timeout(4000)
-            landed = page.url
-        except Exception as e:  # noqa: BLE001
-            landed = f"navigation failed: {str(e)[:80]}"
-        page.close()
+        ext_id = extension_id(ctx, 8)
+        ctx.route("https://www.youtube.com/**", lambda route: route.fulfill(
+            status=200, content_type="text/html",
+            body="<!doctype html><title>watch</title><div id=movie_player><video></video></div>"))
+        yt = ctx.new_page()
+        yt.goto("https://www.youtube.com/watch?v=jNQXAC9IVRw", wait_until="load")
+        yt.wait_for_timeout(1500)
+        ui = ctx.new_page()
+        ui.goto(f"chrome-extension://{ext_id}/popup.html", wait_until="load")
+        worker = ui.evaluate(f"""() => ({ask})(() => chrome.runtime.sendMessage({{action: 'ping'}})
+            .then(v => JSON.stringify(v), e => 'error: ' + e.message))""")
+        content = ui.evaluate(f"""async () => {{
+            const [tab] = await chrome.tabs.query({{url: 'https://www.youtube.com/*'}});
+            if (!tab) return 'no youtube tab visible to the extension';
+            return ({ask})(() => chrome.tabs.sendMessage(tab.id, {{action: 'getPageState'}})
+                .then(v => JSON.stringify(v), e => 'error: ' + e.message));
+        }}""")
         errs = runtime_errors(ctx)
-    dup = [e for e in errs if "already been declared" in e]
-    if dup or not sw_ok:
-        report(name, "DEFECT", f"service worker started: {sw_ok}; landed on {landed[:60]}; errors: {errs[:4]}")
-    elif "youtube.com" not in landed:
-        report(name, "SKIP", f"never reached YouTube ({landed})")
+    worker_ok = '"ok":true' in worker
+    content_ok = '"ok":true' in content
+    detail = f"worker ping: {worker[:70]}; content script: {content[:70]}"
+    if "no youtube tab" in content:
+        report(name, "SKIP", detail)
+    elif worker_ok and content_ok and not [e for e in errs if "already been declared" in e]:
+        report(name, "OK", detail)
     else:
-        report(name, "OK", f"service worker up, no declaration errors on {landed[:60]}")
+        report(name, "DEFECT", detail + (f"; errors: {errs[:3]}" if errs else ""))
 
 
 def probe_popup_blocker(base: str):

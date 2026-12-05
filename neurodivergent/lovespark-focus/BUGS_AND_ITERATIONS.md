@@ -1,5 +1,19 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.1.49 — Quiet text readable in all seven themes, timer announced as a timer, failed settings saves shown truthfully, README
+
+Strict store gate (`ls-check --strict`): A11Y-KI004 (7), A11Y-LIVE (3), SEC-SENDMSG, QUAL-README.
+
+- **Dim text. Problem:** the footers (settings 0.6, timer 0.7), the popup's completed count and "Clear completed" (0.7), finished task text, the drag handle (0.5) were `--ls-text-muted` made fainter with `opacity`. Painted that way the footers measured 1.05 to 3.61:1 on the timer page and 1.67 to 3.01:1 on settings (AA asks 4.5:1).
+  **Root cause:** two layers. Opacity on muted text; and the muted token itself fails on the page in Retro (2.46:1) and Beige (3.72:1). In the three gradient themes (Sakura Pink, Persimmon Orange, Espresso) the page runs from a light centre to a dark edge (`#FFD4A8` to `#7A2865`), where no single text colour reaches 4.5:1 on both ends.
+  **Fix:** a per-theme token pair in popup.css, settings.css and timer.css: `--ls-quiet-text` (Retro `#662242` 4.92:1, Beige `#735c38` 5.0:1, Dark and Slate keep their muted colour, which passes) and `--ls-quiet-surface` (transparent in the solid themes; in the gradient themes a near-opaque light or dark surface, 11.2:1 or better at the worst stop). The footers, the popup's completed section and the timer's task rows use them (the timer footer's text moved into `<span id="footer-version">`, as on the settings page, so its surface hugs the text without a margin that showed the root background below the page); finished tasks keep their line-through. The task count beside each task uses the quiet colour too. Waiver, with its reason in timer.css: `.task-item.dragging` (only while a row is held mid-drag).
+- **A11Y-LIVE:** `#countdown` (popup and timer) now has `role="timer"` and the name "Time remaining": a screen reader can read it on request and is not told every second. `#message` on the block page is written once while the page loads (blocked.js line 19): waived in blocked.html with that reason.
+- **SEC-SENDMSG. Problem:** `saveSettings()` dropped the promise from `chrome.runtime.sendMessage`; if the worker did not answer, the switch or field showed a value that was never stored. **Fix:** `msg()` logs the failed action by name (`console.warn`) and re-throws; `saveSettings()` then re-reads `chrome.storage.local` and puts every control back to what is really stored (`renderSettings`, split out of `init`). The test chime ignores a failure after the log (nothing else to do); the 5 s stats refresh keeps the last stats instead of throwing every 5 s.
+- LICENSE copyright line corrected to "Joona Tyrninoksa" (was misspelled "Tyrinoksa"). README.md added.
+- **Verified:** `ls-check --strict` 4 not passed -> 0. `tools/fleet-test/contrast.py`: folder total 426 -> 412, the 14 footer entries (7 themes x 2 pages) gone, nothing new. Seeded check of the touched elements with tasks and finished tasks in storage and the completed list open (states the stock pass never renders), 7 themes x popup, timer, settings: 91 below ratio -> 0. `sweep.py`: 0 on every count before and after (7 pages). `probe_focus.py`: 12 Pomodoro probes OK. Screenshots looked at for the popup, timer and settings in the solid and gradient themes.
+- **Files:** popup.css, popup.html, settings.css, settings.js, timer.css, timer.html, blocked.html, manifest.json (1.1.48 -> 1.1.49), LICENSE, PRIVACY.md and SUBMIT.md (version line), README.md.
+
+
 ## 2026-12-05 — v1.1.48 — A blocked site already open in a tab is blocked when the session starts
 
 **Problem:** Start a focus session with a blocked site open in a tab: the tab stayed usable until it was reloaded or left.

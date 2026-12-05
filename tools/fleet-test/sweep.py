@@ -29,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -280,12 +281,26 @@ def commit_gate(ext: Path) -> dict:
             "pass": d.get("summary", {}).get("total_pass")}
 
 
+def shared_scope(ext: Path) -> list[str]:
+    """Top-level names declared twice by scripts that share one global scope
+    (`shared_scope.cjs`). Such a script stops before it runs, and headless Chromium does
+    not show that error on chrome://extensions, so the browser part of the sweep cannot
+    see it. Empty list when node is missing (reported as such)."""
+    node = shutil.which("node")
+    if not node:
+        return ["node not installed: shared-scope check not run"]
+    r = subprocess.run([node, str(Path(__file__).parent / "shared_scope.cjs"), str(ext)],
+                       capture_output=True, text=True, timeout=60, cwd=tempfile.gettempdir())
+    return [line.split(" ", 2)[-1] for line in r.stdout.splitlines() if line.startswith("DEFECT")]
+
+
 def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
     m = manifest(ext)
     slug = ext.name
     res = {"slug": slug, "folder": ext.relative_to(REPO).as_posix() if ext.is_relative_to(REPO) else slug,
            "name": display_name(ext), "version": m.get("version"), "pages": {}, "content": {},
-           "asset_case_errors": asset_case_errors(ext), "commit_gate": commit_gate(ext)}
+           "asset_case_errors": asset_case_errors(ext), "commit_gate": commit_gate(ext),
+           "shared_scope": shared_scope(ext)}
     with browser(ext, viewport=(1280, 800)) as (ctx, _profile):
         ext_id = extension_id(ctx, 6) if m.get("background") else None
         res["chrome"] = chrome_verdict(ctx, res["name"])
@@ -342,6 +357,7 @@ def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
 def issue_counts(r: dict) -> dict:
     c = {"assets": len(r.get("asset_case_errors", [])), "console": 0, "exceptions": 0, "failed_req": 0, "overlap": 0, "small": 0, "unnamed": 0, "sideways": 0, "clipped": 0, "broken_img": 0, "tall_popup": 0}
     c["gate_fail"] = len((r.get("commit_gate") or {}).get("fail") or [])
+    c["scope_redeclared"] = len(r.get("shared_scope") or [])
     for p in r.get("pages", {}).values():
         c["console"] += len(p.get("console_errors", []))
         c["exceptions"] += len(p.get("exceptions", [])) + (1 if p.get("open_error") else 0)

@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05: A11Y-LIVE waiver for the tab count (v2.1.38)
+
+**Problem:** `ls-check --strict` A11Y-LIVE: `#count` in warning.html gets its text from a script, with no live region.
+**Root cause:** not a defect in behaviour: warning.js writes the count once, at load, from the page URL (line 61, `params.get('count')`); nothing writes it again. It is part of the sentence the dialog is described by (`aria-describedby="warningSub"`), not a status update, so a live region would be wrong.
+**Fix:** waiver comment in warning.html above the sentence, with that reason. Manifest 2.1.37 -> 2.1.38 (warning.html is in the package).
+**Verified:** `ls-check --strict` 1 not passed -> 0; `probe_games.py` cooked-mascot, -badge, -day, -wake: 4 OK; `sweep.py` 0 on every count.
+
+
 ## 2026-12-05: FIX — mascot file-name case, badge after restart, local day, warning state across worker sleep, true privacy text (v2.1.37)
 
 Store audit of December 2026 (`docs/store-audit-2026-12/findings/are-you-cooked.md`).
