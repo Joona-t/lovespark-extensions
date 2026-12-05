@@ -1,0 +1,8 @@
+OK      sponsor-skip scripts run: service worker up, no declaration errors on https://www.youtube.com/watch?v=jNQXAC9IVRw
+DEFECT  popup-blocker cannot be disabled by the page: __loveSparkEnabled went True -> False after one page postMessage
+DEFECT  popup-blocker leaves ordinary elements visible: hidden by the ad stylesheet: ['thread-container', 'read-container', 'head-wrapper']
+DEFECT  cursor pack keeps a stored retro-pink choice: stored pack retro-pink, page shows cursors/cyworld-dotti-pointer
+DEFECT  cookie blocker shows banners again when paused: banner still hidden with every pause flag set (storage keys seen: ['autoDecline', 'bannersHiddenToday', 'bannersHiddenTotal', 'darkMode', 'domainStats', 'isEnabled', 'lastResetDate', 'whitelistedDomains'])
+DEFECT  link-cleaner keeps relative links in their folder: link now points at /next.html (should be /blog/next.html)
+
+5 defect(s), 1 ok, 0 skipped

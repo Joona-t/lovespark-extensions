@@ -1,0 +1,5 @@
+OK      sponsor-skip scripts run: service worker up, no declaration errors on https://www.youtube.com/watch?v=jNQXAC9IVRw
+OK      cookie blocker shows banners again when paused: banner display: block
+OK      link-cleaner keeps relative links in their folder: /blog/next.html
+
+0 defect(s), 3 ok, 0 skipped
