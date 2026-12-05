@@ -453,6 +453,32 @@ async function enableSiteBlocking(blockedSites, siteBlockingEnabled) {
     removeRuleIds: existing.map(r => r.id),
     addRules: rules,
   });
+  await redirectOpenTabs(domains);
+}
+
+// The rule above acts on new page requests. A blocked site that is already open in a tab
+// when the session starts makes none, so it stayed usable until a reload (found
+// 2026-12-05). The open tabs are looked at once, here, when blocking comes on; host
+// access (<all_urls>) lets the worker read their addresses, and nothing is stored.
+async function redirectOpenTabs(domains) {
+  try {
+    for (const tab of await chrome.tabs.query({})) {
+      let host;
+      try {
+        const u = new URL(tab.pendingUrl || tab.url || '');
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+        host = u.hostname;
+      } catch (_) {
+        continue;
+      }
+      // Same matching as requestDomains: the host itself and its subdomains.
+      if (domains.some(d => host === d || host.endsWith('.' + d))) {
+        await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL('blocked.html') }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.warn('[LoveSpark Focus] could not redirect open tabs:', e);
+  }
 }
 
 async function disableSiteBlocking() {
