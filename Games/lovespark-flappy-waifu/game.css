@@ -199,13 +199,21 @@ canvas {
   text-shadow: 0 0 10px #ff6eb4, 0 0 20px #ff6eb488;
 }
 
-#score-label {
+/* The HUD labels sit on the game's sky, not on the page: the sky changes colour as the
+   score climbs (blue, orange, purple, magenta) and white clouds drift behind them, in every
+   theme. So each label carries its own backdrop: white on the deep pink at 90 %, at least
+   5.1:1 even over a white cloud. */
+#score-label,
+#best-label {
+  display: inline-block;
   font-size: 10px;
   letter-spacing: 3px;
-  color: var(--pink);
+  color: #fff;
+  background: rgba(194, 24, 91, 0.9);
+  border-radius: 6px;
+  padding: 1px 4px 1px 7px;
   text-transform: uppercase;
   font-weight: 600;
-  opacity: 0.8;
 }
 
 #hud-right {
@@ -222,15 +230,6 @@ canvas {
   font-weight: 700;
   color: var(--pink-bright);
   text-shadow: 0 0 8px #ff6eb466;
-}
-
-#best-label {
-  font-size: 10px;
-  letter-spacing: 3px;
-  color: var(--pink);
-  text-transform: uppercase;
-  font-weight: 600;
-  opacity: 0.6;
 }
 
 #mute-btn {
@@ -521,13 +520,17 @@ canvas {
   text-transform: uppercase;
 }
 
+/* Below the game, on the page itself: a colour per theme that reaches 4.5:1 on that
+   theme's page background (sky blue 5.3, Dark 7.1, Beige 7.4, Slate 6.5). */
 #controls-hint {
   font-size: 12px;
-  color: var(--pink);
+  color: #1a1128;
   letter-spacing: 2px;
-  opacity: 0.7;
   text-transform: uppercase;
 }
+body.theme-dark #controls-hint,
+body.theme-slate #controls-hint { color: var(--pink); }
+body.theme-beige #controls-hint { color: #5c4a2a; }
 
 /* V2: Session counter */
 .run-counter {
