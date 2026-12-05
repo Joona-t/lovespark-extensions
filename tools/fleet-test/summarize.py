@@ -13,7 +13,7 @@ def main(path: str) -> None:
     b = d["baseline"]["heavy.html"]
     print(f"baseline, heavy page, no extension: {b['dom']['nodes']} nodes, load {b['load_main_ms']} ms main thread, "
           f"heap {b['heap_mb']} MB, idle {b['idle_main_pct']}% main thread\n")
-    cols = ["pages", "console", "failed", "exceptions", "overlaps", "small", "unnamed", "sideways", "clipped", "no_mascot", "case"]
+    cols = ["pages", "console", "failed", "exceptions", "overlaps", "small", "unnamed", "sideways", "clipped", "no_mascot", "case", "gate"]
     print(f"{'extension':34s} {'ver':8s} load " + " ".join(f"{c:>9s}" for c in cols) + "   heavy page: +heap MB  +listeners  idle %")
     notes = []
     for r in d["results"]:
@@ -31,6 +31,7 @@ def main(path: str) -> None:
             "clipped": n("clipped_text"),
             "no_mascot": sum(1 for p in pages.values() if p.get("mascot") is False),
             "case": len(r.get("asset_case_errors") or []),
+            "gate": len((r.get("commit_gate") or {}).get("fail") or []),
         }
         c = r["chrome"]
         ok = "ok" if c.get("loaded") and not (c.get("manifest_errors") or c.get("install_warnings") or c.get("runtime_errors")) else "WARN"
@@ -48,6 +49,8 @@ def main(path: str) -> None:
                 notes.append(f"{r['slug']} {k}: popup content {p['size'][0]}x{p['size'][1]} px")
             if p.get("mascot") is False:
                 notes.append(f"{r['slug']} {k}: no mascot image")
+        for g in (r.get("commit_gate") or {}).get("fail") or []:
+            notes.append(f"{r['slug']}: commit gate (ls-check) fails {g}")
         for a in r.get("asset_case_errors") or []:
             notes.append(f"{r['slug']}: file name case: {a}")
     print("\nnotes")

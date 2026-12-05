@@ -11,7 +11,7 @@ python3 -m venv .venv && .venv/bin/pip install playwright && .venv/bin/playwrigh
 | Script | What it answers |
 |---|---|
 | `make_fixtures.py` | writes the fixed test pages into `fixtures/` (small page, 7,500-element page with 20 iframes, article, probe pages) |
-| `sweep.py [folder ...]` | does each extension load (Chromium's own verdict), do its pages have console errors, failed requests, overlaps, small touch targets, unlabelled controls, sideways scroll, a missing mascot, wrong-case file names; what does it add to an ordinary page (heap, listeners, idle CPU). Default: every folder in `store-items.json` |
+| `sweep.py [folder ...]` | does each extension load (Chromium's own verdict), do its pages have console errors, failed requests, overlaps, small touch targets, unlabelled controls, sideways scroll, a missing mascot, wrong-case file names, and what the repo's commit hook (`ls-check`, compared against this checkout's shared library) will say about the folder; what does it add to an ordinary page (heap, listeners, idle CPU). Default: every folder in `store-items.json` |
 | `probes.py [name ...]` | one browser test per known defect. Prints `DEFECT`, `OK` or `SKIP`; exit code 1 while any defect is present. `--use PROBE=DIR` tests another build of the same extension |
 | `cursor_perf.py --case ...` | CPU and memory of the cursor pack against no extension, at normal speed and with the CPU throttled; cases are interleaved inside each run |
 | `summarize.py <sweep.json>` | a readable table and notes from a sweep's JSON |

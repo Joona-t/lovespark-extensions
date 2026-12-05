@@ -24,7 +24,10 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -247,12 +250,34 @@ def fixture_probe(ctx, base: str, name: str) -> dict:
     }
 
 
+def commit_gate(ext: Path) -> dict:
+    """What the repo's commit hook will say about this folder (`ls-check`).
+
+    The hook refuses a commit that contains a folder with any failure, so the sweep
+    reports it too: a folder should never reach commit time red. The shared library
+    the gate compares against is this checkout's own, not another checkout's.
+    """
+    exe = shutil.which("ls-check")
+    if not exe:
+        return {"available": False}
+    env = {**os.environ, "LOVESPARK_SHARED_LIB": str(REPO / "infrastructure" / "lovespark-shared-lib")}
+    try:
+        out = subprocess.run([exe, str(ext), "--json"], capture_output=True, text=True, env=env, timeout=120).stdout
+        d = json.loads(out)
+    except Exception as e:  # noqa: BLE001
+        return {"available": True, "error": f"{type(e).__name__}: {e}"[:200]}
+    failed = [c["id"] for cs in d.get("categories", {}).values() for c in cs
+              if not c.get("passed") and c.get("severity", "fail") != "warn"]
+    return {"available": True, "tool_version": d.get("tool_version"), "fail": failed,
+            "pass": d.get("summary", {}).get("total_pass")}
+
+
 def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
     m = manifest(ext)
     slug = ext.name
     res = {"slug": slug, "folder": ext.relative_to(REPO).as_posix() if ext.is_relative_to(REPO) else slug,
            "name": display_name(ext), "version": m.get("version"), "pages": {}, "content": {},
-           "asset_case_errors": asset_case_errors(ext)}
+           "asset_case_errors": asset_case_errors(ext), "commit_gate": commit_gate(ext)}
     with browser(ext, viewport=(1280, 800)) as (ctx, _profile):
         ext_id = extension_id(ctx, 6) if m.get("background") else None
         res["chrome"] = chrome_verdict(ctx, res["name"])
@@ -299,6 +324,7 @@ def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
 
 def issue_counts(r: dict) -> dict:
     c = {"assets": len(r.get("asset_case_errors", [])), "console": 0, "exceptions": 0, "failed_req": 0, "overlap": 0, "small": 0, "unnamed": 0, "sideways": 0, "clipped": 0, "broken_img": 0}
+    c["gate_fail"] = len((r.get("commit_gate") or {}).get("fail") or [])
     for p in r.get("pages", {}).values():
         c["console"] += len(p.get("console_errors", []))
         c["exceptions"] += len(p.get("exceptions", [])) + (1 if p.get("open_error") else 0)
