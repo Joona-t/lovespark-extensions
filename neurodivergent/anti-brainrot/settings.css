@@ -18,7 +18,7 @@
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
 body {
-  min-width: 420px;
+  /* No minimum width: at 420 px the page scrolled sideways in a 375 px window. */
   max-width: 600px;
   margin: 0 auto;
   font-family: var(--ls-font-body);
@@ -92,6 +92,7 @@ body {
 }
 
 .btn-outline {
+  min-height: 32px; /* was 30 px */
   padding: 6px 16px;
   font-family: var(--ls-font-body);
   font-size: 12px;
@@ -138,6 +139,9 @@ body {
 }
 
 .about-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px; /* was a 14 px tall text link */
   font-size: 11px;
   color: var(--ls-pink-accent);
   text-decoration: none;

@@ -31,7 +31,7 @@ Anti Brainrot stores your preferences locally on your device using your browser'
 Anti Brainrot requires the following permissions:
 
 - **Storage:** To save your preferences locally on your device
-- **YouTube.com access:** To inject CSS rules that hide distracting elements (via static content scripts)
+- **YouTube.com access (www.youtube.com and m.youtube.com only):** To inject CSS rules that hide distracting elements (via static content scripts)
 
 No other permissions are requested.
 
