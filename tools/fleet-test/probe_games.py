@@ -382,6 +382,43 @@ def probe_porn_counts_network_block(base=None):
         report(name, "DEFECT", f"redirected to blocked.html; blockedCount {before} -> {after}")
 
 
+def probe_porn_open_tab(base=None):
+    """Same root cause as Focus Blossom's blossom-open-tab (2026-12-05): a site added
+    to the block list while it is open in a tab stays usable there until a reload,
+    because the network rule only acts on new page requests."""
+    name = "porn-blocker: adding a site also blocks the tab already open on it"
+    ext = ext_dir("porn")
+    html = "<!doctype html><title>fixture</title><p>an ordinary page</p>"
+    with launch(ext) as ctx:
+        ext_id, sw = _porn(ctx)
+        sw.evaluate("() => chrome.storage.local.set({onboardingComplete: true})")
+        for h in ("added-site.test", "other.test"):
+            ctx.route(f"https://{h}/**", lambda r: r.fulfill(status=200, content_type="text/html", body=html))
+        tabs = {}
+        for h in ("added-site.test", "other.test"):
+            tabs[h] = ctx.new_page()
+            tabs[h].goto(f"https://{h}/page", wait_until="load")
+        page = ext_page(ctx, ext_id, "options.html")
+        r = _send(page, {"type": "ADD_DOMAIN", "domain": "added-site.test"})
+        # Asked of the browser itself: Playwright's page.url does not follow a tab that an
+        # extension moves to one of its own pages.
+        seen = "async () => (await chrome.tabs.query({})).map(t => t.url)"
+        end = time.time() + 3
+        urls = sw.evaluate(seen)
+        while time.time() < end and any("added-site.test" in u for u in urls):
+            time.sleep(0.1)
+            urls = sw.evaluate(seen)
+    on_site = [u for u in urls if "added-site.test" in u]
+    other = [u for u in urls if "other.test" in u]
+    blocked = [u for u in urls if u.endswith("/blocked.html")]
+    if not other:
+        report(name, "DEFECT", f"the tab on another site was moved too: {urls}")
+    elif on_site:
+        report(name, "DEFECT", f"3 s after adding the site (worker said {r}), a tab is still on it: {on_site}")
+    else:
+        report(name, "OK", f"no tab left on the added site, {len(blocked)} tab(s) on the block page; other.test left alone")
+
+
 def probe_porn_prefix_rules(base=None):
     """findings/porn-blocker-rewire-brain.md P1-7: rules like ||reddit.com/r/anal have
     no end separator, so r/analog (and r/assholedesign...) are blocked too. Reddit is
@@ -845,6 +882,7 @@ PROBES = {
     "porn-hosts": probe_porn_hosts_only,
     "porn-delete": probe_porn_delete_all,
     "porn-count": probe_porn_counts_network_block,
+    "porn-open-tab": probe_porn_open_tab,
     "porn-prefix": probe_porn_prefix_rules,
     "porn-detect": probe_porn_web_detect,
     "porn-pause": probe_porn_pause_restart,

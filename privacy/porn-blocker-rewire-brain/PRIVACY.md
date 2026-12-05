@@ -1,6 +1,6 @@
 # Privacy Policy — Porn Blocker Rewire Brain 🧠
 
-**Effective date:** 2026-12-05 · **Applies to version:** 2.4.8
+**Effective date:** 2026-12-05 · **Applies to version:** 2.4.9
 
 Porn Blocker Rewire Brain is a free, open-source browser extension built by LoveSpark. It is designed from the ground up to protect your privacy: everything it does happens entirely inside your own browser. **It collects no personal data, sends nothing to any server, and has no accounts, no analytics, and no ads.**
 
@@ -50,7 +50,7 @@ The extension requests only the permissions it genuinely needs to do its single 
 - **`storage`** — Saves your blocklist, settings, streaks, and counters locally on your device so they persist between sessions. This is the only place your data lives.
 - **`declarativeNetRequest`** — Lets your browser block requests to the sites on *your* blocklist using rules the browser itself enforces. The extension never sees the contents of your traffic; it simply hands the browser a set of block rules to apply.
 - **`declarativeNetRequestWithHostAccess`** — Allows those same blocking rules to apply across the sites you've chosen to block, regardless of which site they're on. Used purely to make your block rules effective everywhere they need to be.
-- **`tabs`** — Used to open the extension's own pages (welcome page, dashboard) in a new tab. It is not used to read your tabs' addresses or titles.
+- **`tabs`** — Used to open the extension's own pages (welcome page, dashboard) in a new tab, and for one check: at the moment the block list changes or the shield comes on, the extension looks once at the addresses of your open tabs and sends a tab that is on a blocked site to the block page, so a block also holds in a tab that was already open. The addresses are compared in memory and are not stored, logged or sent; tab titles are never read, and tabs are not watched after that.
 - **`alarms`** — Schedules time-based actions inside your browser, such as resetting daily counters, advancing your streak at the right time, or triggering reminders you've enabled. No external scheduling service is involved.
 - **`notifications`** — Shows you local browser notifications, such as streak milestones or reminders you've turned on. Notifications are generated entirely on your device.
 
