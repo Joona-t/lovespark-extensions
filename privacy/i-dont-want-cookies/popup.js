@@ -119,7 +119,13 @@ function rotateCuteMsg() {
 
 // ── Poll stats while open ─────────────────────────────────────────────────────
 async function pollStats() {
-  const data = await chrome.runtime.sendMessage({ type: 'GET_STATS' });
+  let data;
+  try {
+    data = await chrome.runtime.sendMessage({ type: 'GET_STATS' });
+  } catch (_) {
+    return; // worker not reachable this time: the counts shown stay, the next poll (2 s) retries
+  }
+  if (!data || data.error) return;
   const newToday = data.bannersHiddenToday || 0;
   if (newToday !== prevToday) {
     animateCount(todayEl, prevToday, newToday, 300);
@@ -130,14 +136,27 @@ async function pollStats() {
 }
 
 // ── Events ────────────────────────────────────────────────────────────────────
-mainToggle.addEventListener('change', async () => {
+// A toggle shows what is saved. If the worker cannot be reached, or answers with an
+// error (background.js replies { error } when a handler throws), the toggle goes back.
+async function saveToggle(input, msg, onRevert) {
+  const wanted = input.checked;
+  try {
+    const res = await chrome.runtime.sendMessage(msg);
+    if (!res || res.error) throw new Error((res && res.error) || 'no reply');
+  } catch (e) {
+    input.checked = !wanted;
+    if (onRevert) onRevert(!wanted);
+    console.warn('[IDWC] setting not saved:', e.message);
+  }
+}
+
+mainToggle.addEventListener('change', () => {
   updateStatusUI(mainToggle.checked);
-  await chrome.runtime.sendMessage({ type: 'SET_ENABLED', enabled: mainToggle.checked });
+  saveToggle(mainToggle, { type: 'SET_ENABLED', enabled: mainToggle.checked }, updateStatusUI);
 });
 
-autoDeclineEl.addEventListener('change', async () => {
-  await chrome.runtime.sendMessage({ type: 'SET_AUTO_DECLINE', autoDecline: autoDeclineEl.checked });
-});
+autoDeclineEl.addEventListener('change', () =>
+  saveToggle(autoDeclineEl, { type: 'SET_AUTO_DECLINE', autoDecline: autoDeclineEl.checked }));
 
 wlBtn.addEventListener('click', async () => {
   if (!currentDomain) return;

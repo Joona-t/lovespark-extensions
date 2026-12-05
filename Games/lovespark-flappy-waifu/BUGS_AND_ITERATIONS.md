@@ -1,5 +1,17 @@
 # Bugs & Iterations
 
+## 2026-12-05: FIX — dimmed HUD labels and hint readable in every theme, README and LICENSE (v1.0.43)
+
+Strict store gate (`ls-check --strict`): A11Y-KI004 on four texts, QUAL-README, QUAL-LICENSE.
+
+- **Problem:** "Score" (`#score-label`, opacity 0.8), "Best" (`#best-label`, 0.6), the controls hint (`#controls-hint`, 0.7) and the settings page's moon button (`.btn-dark-toggle`, 0.7) were dimmed with `opacity`. Painted that way the labels measured 1.06 to 3.29:1 (WCAG AA asks 4.5:1).
+- **Root cause:** the labels were pink (`--pink`) made fainter with opacity, on a background the CSS does not own: they sit on the game canvas, whose sky changes colour with the score (blue, orange, purple, magenta) and has white clouds drifting behind; the page-theme colour was never the real backdrop. The hint used the same pink on the sky-blue page background (1.34:1 even before the opacity).
+- **Fix:** the two labels carry their own backdrop, white on the deep pink at 90 % (`rgba(194, 24, 91, 0.9)`): at least 5.15:1 over a white cloud, 6.2:1 over the blue sky, in every theme. The hint gets a colour per theme (sky blue page `#1a1128` 5.3:1, Dark pink 7.1:1, Beige `#5c4a2a` 7.4:1, Slate pink 6.5:1); it is hidden under 520 px as before. The moon button loses the opacity (an emoji keeps its own colours); its hover is a glass background instead of an opacity change.
+- README.md (from the code, manifest and store listing) and MIT LICENSE added.
+- **Verified:** `ls-check --strict` 3 not passed -> 0. `tools/fleet-test/contrast.py` (headless Chromium): folder total 85 -> 79, the six `#score-label` / `#best-label` entries gone, nothing new. A seeded check of the touched elements (including `#controls-hint` at 1280 px, which the 375 px pass never shows): 0 below ratio in all four game themes. `sweep.py`: 0 on every count before and after (5 pages). `probe_games.py` flappy-medal, -streak, -day, -music-hidden, -music-memory, -loop: 6 OK. Screenshots of the HUD and the hint looked at in all four themes.
+- **Files:** game.css, settings.css, manifest.json (1.0.42 -> 1.0.43), README.md, LICENSE.
+
+
 ## 2026-12-05: FIX — music streamed and paused when hidden, medal challenge, streak hearts, local day, mascot and targets (v1.0.42)
 
 Store audit of December 2026 (`docs/store-audit-2026-12/findings/lovespark-flappy-waifu.md`).

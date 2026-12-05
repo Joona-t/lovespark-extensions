@@ -36,8 +36,12 @@ const CUTE_MSGS = [
 ];
 
 // ── Helpers ──────────────────────────────────────────────
-function sendMsg(msg) {
-  return chrome.runtime.sendMessage(msg);
+// Every call to the worker goes through here. background.js answers { error } when a
+// handler throws; that becomes a rejection too, so each caller handles both failures.
+async function sendMsg(msg) {
+  const res = await chrome.runtime.sendMessage(msg);
+  if (!res || res.error) throw new Error(typeof res?.error === 'string' ? res.error : 'worker error');
+  return res;
 }
 
 function easeOut(t) {
@@ -98,10 +102,19 @@ document.addEventListener('visibilitychange', scheduleRotation);
 reduceMotion.addEventListener('change', scheduleRotation);
 
 // ── Toggle handler ───────────────────────────────────────
+// The switch shows what is saved: if the worker could not save it, it goes back.
 toggleEl.addEventListener('change', async () => {
-  isEnabled = toggleEl.checked;
-  updateStatusUI(isEnabled);
-  await sendMsg({ type: 'SET_ENABLED', enabled: isEnabled });
+  const wanted = toggleEl.checked;
+  isEnabled = wanted;
+  updateStatusUI(wanted);
+  try {
+    await sendMsg({ type: 'SET_ENABLED', enabled: wanted });
+  } catch (e) {
+    isEnabled = !wanted;
+    toggleEl.checked = !wanted;
+    updateStatusUI(!wanted);
+    console.warn('[link-cleaner] pause switch not saved:', e.message);
+  }
 });
 
 // ── Real-time updates via storage.onChanged ──────────────
@@ -134,7 +147,15 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // ── Init ─────────────────────────────────────────────────
 async function init() {
-  const data = await sendMsg({ type: 'GET_STATS' });
+  // If the worker cannot answer, read the same keys from storage directly, so the switch
+  // and counters still show the saved state (today's counter may predate the daily reset).
+  let data;
+  try {
+    data = await sendMsg({ type: 'GET_STATS' });
+  } catch (e) {
+    console.warn('[link-cleaner] worker unreachable, reading storage:', e.message);
+    data = await chrome.storage.local.get(['trackersStrippedToday', 'trackersStrippedTotal', 'isEnabled']);
+  }
 
   isEnabled = data.isEnabled !== false;
   toggleEl.checked = isEnabled;

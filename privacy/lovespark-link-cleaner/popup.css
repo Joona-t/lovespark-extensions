@@ -98,6 +98,7 @@ body {
 }
 
 .status-icon.paused {
+  /* ls-check-ok A11Y-KI004: #status-icon is an aria-hidden emoji (the pause symbol), not text; the paused state is read from the "Paused" status text beside it, which keeps full contrast */
   opacity: 0.4;
   filter: grayscale(1);
 }

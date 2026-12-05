@@ -764,6 +764,7 @@ body {
 
 /* ── Drag Sort ── */
 .note-item[draggable="true"] { cursor: grab; }
+/* ls-check-ok A11Y-KI004: transient drag state; the row dims only while a pointer drag is held, to mark where the note came from, and is back to full contrast on drop (the browser's drag image is a separate snapshot) */
 .note-item.dragging { opacity: 0.4; }
 
 .note-item.drag-over {
@@ -810,6 +811,7 @@ body {
   gap: 10px;
 }
 
+/* ls-check-ok A11Y-KI004: an image (the Sparky mascot img, with alt text), not text */
 .no-selection-mascot { height: 80px; opacity: 0.6; }
 .no-selection h2 { font-size: 16px; color: var(--ls-text-dark); font-weight: 500; }
 .no-selection p { font-size: 13px; }
@@ -1562,10 +1564,24 @@ body.distraction-free .word-count {
 .guide-mascot {
   height: 60px;
   width: auto;
+  /* ls-check-ok A11Y-KI004: an image (the Sparky mascot img, with alt text), not text */
   opacity: 0.8;
 }
 
 /* ── Command Palette ── */
+/* Read by screen readers, not shown: the palette's result count and the calendar's month. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
 .command-palette-overlay {
   position: fixed;
   inset: 0;
@@ -1972,19 +1988,27 @@ body.distraction-free .format-row { display: none; }
   border-radius: 4px;
 }
 
+/* Date-group header text (the "Today" label and its note count), per theme, AA 4.5:1
+   on the sidebar over the gradient's deepest stop: Retro 5.9, Beige 4.9; Dark and Slate
+   keep --ls-text-muted, which passes there. The old muted token measured 3.05 (Retro)
+   and 3.87 (Beige), and the count's opacity 0.7 took it to 2.1-3.2 in every theme. */
+body { --date-group-ink: #6A2444; }
+body.theme-beige { --date-group-ink: #7a5f3a; }
+body.theme-dark,
+body.theme-slate { --date-group-ink: var(--ls-text-muted); }
+
 .date-group-label {
   font-size: 9px;
   text-transform: uppercase;
   letter-spacing: 1.5px;
-  color: var(--ls-text-muted);
+  color: var(--date-group-ink);
   font-weight: 500;
   flex: 1;
 }
 
 .date-group-count {
   font-size: 9px;
-  color: var(--ls-text-muted);
-  opacity: 0.7;
+  color: var(--date-group-ink);
 }
 
 .date-group-chevron {

@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.0.32 — CHANGELOG caught up with the manifest; LICENSE name
+
+**Problem:** `ls-check --strict` QUAL-CHANGELOG-DRIFT: CHANGELOG.md stopped at 1.0.17 while the manifest was at 1.0.31. `LICENSE` misspelled the holder's name ("Tyrinoksa").
+**Root cause:** the overnight automation of 2026-04-20 (commit 14109f1) wrote the CHANGELOG at 1.0.17 in the same commit that moved the manifest from 1.0.7 to 1.0.29; later releases (1.0.30, 1.0.31) added no CHANGELOG entry.
+**Fix:** entries for 1.0.30, 1.0.31 and 1.0.32 from git and this log; 1.0.18-1.0.29 grouped in one entry that says plainly no per-version notes exist and lists what commit 14109f1 changed as a whole. `LICENSE` corrected to Joona Tyrninoksa. 1.0.32 also carries the 2026-12-05 shared library sync (cacb062), which reached this folder after 1.0.31 without a bump.
+**Verified:** `ls-check --strict` 1 fail -> 0 (38 pass); `probe_oct_b.py reddit-new reddit-old` 2 OK; sweep clean.
+**Files:** `CHANGELOG.md`, `LICENSE`, `manifest.json` (1.0.31 -> 1.0.32).
+
 ## 2026-12-05 — v1.0.31 — October 2026 package brought into git
 
 **Problem:** The bug-fixed package built on 2026-10-02 (`ad-blocker-for-reddit-lovespark-1.0.30-chrome.zip`) was made outside git and never uploaded. It carried the same version number as the repo (1.0.30) but different code, so neither the store nor git had the fix.

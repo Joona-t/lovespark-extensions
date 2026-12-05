@@ -109,3 +109,14 @@ Not in the live package (made in the working tree before the 2026-10-08 monorepo
 - `lib/*`: neither side; both replaced by the current shared library.
 
 **Verified:** `ls-check` 33 pass, 0 fail, 5 warn. `tools/fleet-test/probe_cookies.py` (11 headless probes): 11 DEFECT on the unzipped live 1.0.39 package, 11 OK on this folder. `probes.py cookie-pause`: OK (banner display: block when paused). `sweep.py` for this folder: loads, 0 manifest errors, 0 install warnings, 0 runtime errors, 0 console errors, 0 exceptions, 0 overlaps, 0 small targets (was 6), 0 unnamed controls (was 2), 0 sideways scroll, mascot on every page (settings had none); popup screenshot at 360 px and settings at 375 px looked at.
+
+## 2026-12-05: 1.0.41, strict gate: dim footer text, toggles that hid a failed save, README and LICENSE
+
+**Problem:** `ls-check --strict` failed four rules. A11Y-KI004: the popup's "LoveSpark Suite" brand line (`popup.css` `.footer-brand`, opacity 0.8) and the settings footer (`settings.css` `footer`, opacity 0.7) measured 2.93-4.29:1 and 3.73:1 in the browser contrast check. SEC-SENDMSG: the settings switches sent SET_ENABLED / SET_AUTO_DECLINE and ignored the answer, so when the worker could not save, the switch showed a state that was not stored (the popup's two switches had the same fault, hidden from the rule by an `await`). QUAL-README and QUAL-LICENSE: neither file existed.
+**Root cause:** the muted look was made with `opacity`, which lowers contrast; the toggle handlers had no failure path (and `background.js` reports a failed handler as `{ error }`, not a rejection).
+**Fix:**
+- `.footer-brand`: no opacity; colour `--cbb-brand`, which is the theme's muted token where it passes (Dark, Slate) and the body ink where muted fails at 9.5 px (Retro, Beige). Settings footer: opacity removed (its `--text-mid` gives 7.1:1).
+- `settings.js` and `popup.js`: one `saveToggle()` each; on a rejection or an `{ error }` answer the switch goes back (the popup also puts the status text back) and a warning is logged. `popup.js` `pollStats()` keeps the shown counts when the worker does not answer, instead of an unhandled rejection every 2 s.
+- `README.md` written from the code and manifest; `LICENSE` (MIT, Joona Tyrninoksa).
+**Verified (headless Chromium):** `ls-check --strict` 4 fail -> 0 (38 pass). `contrast.py`: 46 -> 40 texts below ratio; the six removed are `.footer-brand` in all four themes and the two settings footer spans; no new entry. Toggle probe (scratch script, the worker's `sendMessage` made to reject): on the 1.0.40 code 4 DEFECT (switch stayed on the unsaved state) plus unhandled rejections; on 1.0.41 all OK, saved switches still stay. `probe_cookies.py` 11 OK, `probes.py cookie-pause` OK, sweep 0 overlaps / 0 sideways / 0 clipped / 0 console errors / gate 0.
+**Files:** `popup.css`, `popup.js`, `settings.css`, `settings.js`, `manifest.json` (1.0.40 -> 1.0.41), `README.md`, `LICENSE`.

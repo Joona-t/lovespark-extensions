@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05: README and LICENSE (v0.1.40)
+
+**Problem:** `ls-check --strict` failed QUAL-README and QUAL-LICENSE: the folder had neither file, so the MIT licence the suite promises was not stated in the package.
+**Root cause:** the folder was imported into the monorepo without them; nothing required them before the strict gate.
+**Fix:** README.md written from content.js, popup.js, popup.html and manifest.json (modes and thresholds from `MODE_PRESETS`, storage local only, content scripts on the four sites only); MIT LICENSE added. Manifest 0.1.39 -> 0.1.40 because LICENSE goes into the package.
+**Verified:** `ls-check --strict` 2 not passed -> 0. `tests/popup-aria.test.js`: 4 pass when run as CommonJS; run in place, `node --test` fails to load it on this Mac because a `package.json` in the home folder sets `"type": "module"` (environment, not this extension).
+
+
 ## 2026-10-07: BUG-001 — theme dropdown `aria-expanded` never updated (static "false")
 
 **Problem:** PR #1 added `aria-expanded="false"` to `#themeToggle` in `popup.html` to satisfy the A11Y-EXPANDED check, but nothing ever flipped it: `popup.js`'s hand-rolled dropdown only toggles `.open` on `#themeMenu`, and `lib/lovespark-theme.js` (newly loaded) is inert (never `init()`'d, and doesn't touch the attribute either). Screen readers were told the theme menu was collapsed while it was open.

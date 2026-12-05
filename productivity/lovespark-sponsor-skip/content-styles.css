@@ -19,6 +19,7 @@
   position: absolute;
   top: 0;
   height: 100%;
+  /* ls-check-ok A11Y-KI004: a coloured bar drawn over YouTube's progress bar, holding no text (content.js creates an empty div; its label is only the title tooltip), so the played/unplayed bar shows through it */
   opacity: 0.55;
   border-radius: 1px;
   transition: opacity 0.15s ease;
