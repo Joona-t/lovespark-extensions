@@ -103,11 +103,22 @@ function cleanCurrentURL() {
 }
 
 // ── Job 2: Clean <a> links on the page ───────────────────
-function cleanLink(a) {
-  if (a.dataset.lovesparkCleaned) return;
+// The marker on a link holds the address it was checked at. A page that reuses one <a>
+// and gives it a new address (single-page feeds, carousels) is checked again; until
+// 1.0.9 the marker was a plain flag, so the new address kept its tracking parameters.
+// If the page puts back the very address that was just cleaned (a script of its own that
+// rewrites its links), the link is left alone: fighting over it would never end, and the
+// network rule still cleans the navigation.
+const lastDirty = new WeakMap();
 
+function cleanLink(a) {
   const href = a.getAttribute('href');
   if (!href) return;
+  if (a.dataset.lovesparkCleaned === href) return;
+  if (lastDirty.get(a) === href) {
+    a.dataset.lovesparkCleaned = href;
+    return;
+  }
 
   // Skip non-URL values
   if (href.startsWith('#') || href.startsWith('javascript:') || href.startsWith('mailto:')) return;
@@ -118,7 +129,7 @@ function cleanLink(a) {
 
   const result = cleanURL(absolute);
   if (!result) {
-    a.dataset.lovesparkCleaned = 'true';
+    a.dataset.lovesparkCleaned = href;
     return;
   }
 
@@ -135,12 +146,15 @@ function cleanLink(a) {
     a.setAttribute('href', result.url);
   }
 
-  a.dataset.lovesparkCleaned = 'true';
+  lastDirty.set(a, href);
+  a.dataset.lovesparkCleaned = a.getAttribute('href');
   reportStripped(result.count);
 }
 
 function cleanAllLinks() {
-  const links = document.querySelectorAll('a[href]:not([data-lovespark-cleaned])');
+  // Every link, marked or not: an address may have changed while cleaning was switched
+  // off. A link already checked at its current address costs one comparison.
+  const links = document.querySelectorAll('a[href]');
   for (const a of links) {
     cleanLink(a);
   }
@@ -173,6 +187,12 @@ function flushAddedNodes() {
 
 function processAddedNodes(mutations) {
   for (const m of mutations) {
+    // A link whose address changed. Our own rewrite also lands here once; cleanLink
+    // sees the marker equal to the address and returns.
+    if (m.type === 'attributes') {
+      if (m.target.tagName === 'A') pendingNodes.push(m.target);
+      continue;
+    }
     for (const node of m.addedNodes) {
       if (node.nodeType === Node.ELEMENT_NODE) pendingNodes.push(node);
     }
@@ -185,7 +205,7 @@ function processAddedNodes(mutations) {
 function startObserver() {
   if (observer) return;
   observer = new MutationObserver(processAddedNodes);
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['href'] });
 }
 
 function stopObserver() {

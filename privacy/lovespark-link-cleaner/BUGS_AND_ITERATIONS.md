@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05: 1.0.9, a link that gets a new address is cleaned again
+
+**Problem:** A page that reuses one `<a>` and gives it a new address (single-page feeds, carousels, "next article" cards) kept the tracking parameters of the new address in the link. Copying the link gave the dirty address; only a click was still cleaned, by the network rule.
+**Root cause:** `cleanLink()` marked a link with a plain flag (`data-lovespark-cleaned="true"`) and returned early on it, and the observer watched added nodes only (`childList`), never a changed `href`. Open pull request 7 (2026-10-24) had a fix and was never merged.
+**Fix:** the marker holds the address the link was checked at, so a different address is checked again; the observer also watches `href` (`attributeFilter: ['href']`), through the same 100 ms queue as added nodes. `cleanAllLinks()` (start, and switching cleaning back on) looks at every link, not only unmarked ones. Added here, not in the pull request: if a page's own script puts back the very address that was just cleaned, the link is left alone (`lastDirty`), so the page and the extension cannot undo each other for ever.
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_oct_c.py lc lc-ui`. On 1.0.8: `lc-reused-link` DEFECT (first address cleaned to `/item1.html?id=1`; after the page changed the link it stayed `/item2.html?utm_source=feed&fbclid=zz&id=2`). On 1.0.9: OK (`/item2.html?id=2`), with the other ten probes OK (200 links inserted one per task still cleaned in 10 passes). `lc-no-tug-of-war`: on a copy of 1.0.9 without the `lastDirty` guard, DEFECT (the address rewritten 50 times in 2.5 s); with it, 2 rewrites and then the link is left alone.
+**Files:** `content.js`, `manifest.json` (1.0.8 -> 1.0.9); `tools/fleet-test/probe_oct_c.py`.
+
 ## 2026-12-05: 1.0.8, popup accessibility, message rotation, observer debounce, Firefox block
 
 **Problems:**

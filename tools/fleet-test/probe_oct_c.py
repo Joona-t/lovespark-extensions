@@ -127,6 +127,21 @@ window.__startFeed = () => {
   step();
 };
 </script></body></html>""",
+    "/lc-reuse.html": """<!doctype html><html><head><meta charset="utf-8"><title>reuse</title></head><body>
+<a id="card" href="/item1.html?utm_source=feed&id=1">card</a>
+<script>window.__reuse = () => { document.getElementById('card').setAttribute('href', '/item2.html?utm_source=feed&fbclid=zz&id=2'); };</script>
+</body></html>""",
+    "/lc-fight.html": """<!doctype html><html><head><meta charset="utf-8"><title>fight</title></head><body>
+<a id="tagged" href="/a.html?utm_source=site&id=1">tagged</a>
+<script>
+window.__writes = 0;
+const DIRTY = '/a.html?utm_source=site&id=1';
+new MutationObserver(() => {
+  window.__writes++;
+  const a = document.getElementById('tagged');
+  if (a.getAttribute('href') !== DIRTY) a.setAttribute('href', DIRTY);
+}).observe(document.getElementById('tagged'), {attributes: true, attributeFilter: ['href']});
+</script></body></html>""",
 }
 
 
@@ -281,6 +296,33 @@ def probe_lc(base: str):
         page.goto(f"{base}/lc-bytes.html", wait_until="load")
         page.wait_for_timeout(1200)
         href = page.evaluate("() => document.getElementById('enc').getAttribute('href')")
+
+        # A page that reuses one <a> and gives it a new address (single-page feeds, carousels)
+        page.goto(f"{base}/lc-reuse.html", wait_until="load")
+        page.wait_for_timeout(1200)
+        first = page.evaluate("() => document.getElementById('card').getAttribute('href')")
+        page.evaluate("() => window.__reuse()")
+        page.wait_for_timeout(1200)
+        second = page.evaluate("() => document.getElementById('card').getAttribute('href')")
+        name = "lc-reused-link"
+        if "utm_source" in first:
+            report(name, "SKIP", f"the link was not cleaned in the first place ({first})")
+        elif second != "/item2.html?id=2":
+            report(name, "DEFECT", f"first address cleaned to {first}; after the page changed the link it stayed {second}")
+        else:
+            report(name, "OK", f"cleaned to {first}, and again to {second} after the page changed the link")
+
+        # A page whose own script puts its tracking address back: no endless tug of war
+        page.goto(f"{base}/lc-fight.html", wait_until="load")
+        page.wait_for_timeout(2500)
+        writes = page.evaluate("() => window.__writes")
+        name = "lc-no-tug-of-war"
+        if writes == 0:
+            report(name, "SKIP", "the link was never rewritten")
+        elif writes > 4:
+            report(name, "DEFECT", f"the link's address was rewritten {writes} times in 2.5 s (page and extension undoing each other)")
+        else:
+            report(name, "OK", f"{writes} rewrites in 2.5 s, then the link was left alone")
         page.close()
         name = "lc-query-bytes"
         want = "/target.html?q=a%20b&next=/x/y"
