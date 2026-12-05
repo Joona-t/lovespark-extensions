@@ -1,6 +1,8 @@
-# YouTube Sponsor Skip
+# Sponsor Skip for YouTube - LoveSpark
 
 Auto-skip YouTube sponsor segments with style. Uses the [SponsorBlock](https://sponsor.ajay.app/) community API for segment data.
+
+Not affiliated with, endorsed by, or sponsored by YouTube, Google or SponsorBlock. YouTube is a trademark of Google LLC.
 
 Part of the [LoveSpark Suite](https://github.com/Joona-t) — retro pink productivity tools for a calmer internet.
 
@@ -11,7 +13,7 @@ Part of the [LoveSpark Suite](https://github.com/Joona-t) — retro pink product
 - **Progress bar visualization** — Colored segment markers on the YouTube seek bar
 - **Toast notifications** — Beautiful skip confirmations with Undo and channel whitelisting
 - **Channel & video whitelisting** — Support creators you love
-- **Privacy-first** — Sends only a four-character SHA-256 prefix for SponsorBlock lookups, with no analytics or tracking
+- **Privacy-first** — Sends only a four-character SHA-256 prefix of the video ID (plus your enabled category names) to SponsorBlock at `sponsor.ajay.app`, with no analytics or tracking
 - **Offline resilience** — Persistent hashed-key segment cache with a 24-hour fresh TTL and a maximum 7-day stale fallback
 - **Keyboard shortcuts** — Alt+Shift+S to toggle, Alt+Shift+W to whitelist channel
 
@@ -41,6 +43,7 @@ Segment data provided by [SponsorBlock](https://sponsor.ajay.app/) — a crowdso
 ## Privacy
 
 - No analytics or tracking
+- The one network request: a hash prefix of the current video's ID and your enabled category names go to the third-party SponsorBlock server (`sponsor.ajay.app`), which, like any web server, also sees your IP address and browser type
 - Preferences, statistics, skip receipts, whitelists, and segment cache records are stored locally via `browser.storage.local`
 - API requests use k-anonymity (hash prefix, not full video ID)
 - See [PRIVACY.md](PRIVACY.md) for details
