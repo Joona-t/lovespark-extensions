@@ -1,5 +1,23 @@
 # Bugs & Iterations
 
+## 2026-12-05: FIX — music streamed and paused when hidden, medal challenge, streak hearts, local day, mascot and targets (v1.0.42)
+
+Store audit of December 2026 (`docs/store-audit-2026-12/findings/lovespark-flappy-waifu.md`).
+
+- **P1-4 music in a hidden tab.** Root cause: the `visibilitychange` handler cancelled the frame loop but never touched the audio. Fix: hidden pauses the music element and suspends the audio context; visible resumes them.
+- **Music memory.** Root cause: the 123 s track was decoded whole with `decodeAudioData` (about 43 MB of float PCM for the life of the tab). Fix: it streams from an `<audio loop>` element through `createMediaElementSource` into its own gain node, so fades, volume and mute work as before.
+- **P1-1 "Gold medal or higher" never completed, popup "NaN%".** Root cause: the challenge `target` was the string `'Gold'` (`1 >= 'Gold'` is false; NaN in the percentage) and only `medal.name === 'Gold'` counted. Fix: numeric target 1 plus `medal: 'Gold'`, compared by threshold so Diamond, Crown and Ultra count; the popup's copy of the pool changed the same way (stored challenge indexes are unchanged).
+- **P1-2 streak hearts every run.** Root cause: the guard `newTotalGames > totalGames` is always true. Fix: `streakRewardDate` records the day the reward was paid.
+- **P1-3 UTC day.** `getTodayStr()` (game) and the popup's "today" now build the local calendar date.
+- **UI.** Sparky on the game page; popup 340 px wide and at most 520 px tall with a scrolling body (it measured 617 px at 300 px wide); 32 px targets for the game theme button, the popup "Stats & Settings" link, the settings music switch, volume slider and theme button; the popup uses the shared keyboard theme menu (`LoveSparkTheme.init()`); `user-scalable=no` removed from the game page. Shared lib synced to 75c7ca1.
+- The "Background Music" text label (it also toggles the switch) is a 32 px target too; the sweep measures a switch by its label.
+- Already true, now covered by a probe: the frame loop stops while the page is hidden; decorative canvas effects are off under reduced motion.
+
+**Verified:** `tools/fleet-test/probe_games.py` flappy-music-hidden, flappy-music-memory, flappy-medal, flappy-streak, flappy-day (DEFECT on 1.0.41 from `git archive HEAD`, OK on 1.0.42) and flappy-loop (OK on both); `sweep.py` before and after; `ls-check` 0 fail.
+**Not done:** the settings page still has a light/dark cycling button instead of the fleet's "Change Theme" menu (it uses its own `darkMode` key; one theme mechanism for game, popup and settings is a separate change); per-frame shadowBlur/gradient cost, 1024 px sprite, unused fonts and lib files (P1-5, P2).
+**Files:** game.js, game.html, game.css, popup.js, popup.css, settings.css, manifest.json, lib/lovespark-*.
+
+
 ## : |2026-03-05|||fix: theme title text visibility on beige (#4a7c59 earthy green) and slate (#d4714e terracotta)
 
 **Problem:** |2026-03-05|||fix: theme title text visibility on beige (#4a7c59 earthy green) and slate (#d4714e terracotta)

@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "Aaron — Public Knowledge Unblocker"
+    "message": "Aaron - Open Access Research Paper Finder"
   },
   "extDescription": {
-    "message": "Finds legal open-access versions of paywalled research. In memory of Aaron Swartz (1986–2013)."
+    "message": "Find legal open-access copies of research papers through OpenAlex. Built in memory of Aaron Swartz."
   }
 }

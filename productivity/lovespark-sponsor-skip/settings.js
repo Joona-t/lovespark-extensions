@@ -16,6 +16,10 @@ function toggleTheme() {
 }
 document.getElementById('btnDarkMode').addEventListener('click', toggleTheme);
 
+// The footer shows the installed version, read from the manifest so it cannot go stale.
+const appVersion = document.getElementById('appVersion');
+if (appVersion) appVersion.textContent = 'v' + browser.runtime.getManifest().version;
+
 const ALL_CATEGORIES = [
   'sponsor', 'selfpromo', 'interaction', 'intro',
   'outro', 'preview', 'music_offtopic', 'filler'

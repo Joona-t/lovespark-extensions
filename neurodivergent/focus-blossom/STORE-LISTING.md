@@ -41,9 +41,10 @@ Focus Blossom is a cozy site blocker that turns every avoided doomscroll into a 
 
 🛡️ UNBLOCK FRICTION (your choice)
 • Low: quick confirmation
-• Medium: 30-second timer you must wait through
+• Medium: 10-second timer you must wait through
 • High: 30-second timer + type the domain to confirm
 • Unblocking wilts your garden (loses 50% growth) — the cost is the point
+• Lowering the friction level takes effect after a 10-minute cooling-off; raising it is instant
 
 🎨 FOUR COZY THEMES
 • Retro Pink (default)
@@ -109,12 +110,12 @@ Focus Blossom blocks user-selected websites and shows a custom "garden growing" 
 
 ### `storage`
 ```
-Used to save the user's list of blocked sites, per-site focus streaks, garden growth state, daily affirmation history, and theme preference locally on their device via chrome.storage.local. No data leaves the device.
+Used to save the user's list of blocked sites, per-site focus streaks, garden growth state, settings and theme preference locally on their device via chrome.storage.local. No data leaves the device.
 ```
 
 ### `alarms`
 ```
-Used to run a recurring 1-minute alarm that credits focus time to each currently-blocked site and advances its garden growth stage. A separate daily alarm resets streak counters at local midnight.
+Used to run a recurring 5-minute alarm that credits focus time to each currently-blocked site and advances its garden growth stage, and an hourly alarm that advances each blocked site's daily streak once per local day.
 ```
 
 ### `notifications`

@@ -17,8 +17,9 @@ A free, open-source, privacy-first ad &amp; tracker blocker for Chrome and Firef
 - **Three intensity tiers** — Light (ads), Medium (ads + trackers, default), Strong (+ annoyances).
 - **Per-site whitelist** — allow everything on sites you choose (uses a DNR `allowAllRequests` rule so 3rd-party
   frames on the page are exempt too).
-- **Live counters** — blocked-today / blocked-total, plus Chrome's per-page badge count.
-- **4 themes** (Retro Pink, Dark, Beige, Slate), Sparky mascot, OpenDyslexic-friendly design system.
+- **Live counters** — blocked-today / blocked-total (matches of bundled block rules only; allow and
+  whitelist matches are not counted; a lower bound in packed installs), plus Chrome's per-page badge count.
+- **4 themes** (Retro Pink, Dark, Beige, Slate), Sparky mascot, LoveSpark design system.
 - Accessible: WCAG 2.1 AA targets, `role="dialog"` popup, full keyboard nav, `prefers-reduced-motion`.
 
 ## Privacy
@@ -47,6 +48,11 @@ current EasyList, EasyPrivacy, and Fanboy subscriptions. A 29,500-rule generated
 browser-guaranteed allowance; additional 2,500-rule chunks are enabled only when the browser reports
 capacity, with ads prioritized before tracking and annoyances. `rules-metadata.json` records source URLs,
 collection time, hashes, emitted counts, and skipped syntax. The installed extension never fetches lists.
+The lists in 1.1.3 were collected on 2026-09-10 (`generatedAt` in `rules-metadata.json`).
+
+Blocking is network-only outside YouTube: element hiding, scriptlets and `$popup` filters are not
+converted, so the extension does not block pop-up windows or cookie banners, and an empty ad box can
+remain where a blocked ad would have been.
 
 ## YouTube behavior and limits
 
@@ -89,4 +95,11 @@ LOVESPARK_CHROME_BIN=/path/to/chrome node scripts/chrome-smoke.mjs
 
 ## License
 
-[MIT](LICENSE) © 2026 Joona Tyrninoksa · [github.com/Joona-t](https://github.com/Joona-t)
+Our code and the hand-written rule files (`rules-ads.json`, `rules-tracking.json`, `rules-annoyances.json`,
+`rules-youtube.json`) are [MIT](LICENSE) © 2026 Joona Tyrninoksa · [github.com/Joona-t](https://github.com/Joona-t).
+
+The rule files converted from EasyList, EasyPrivacy and Fanboy's Annoyance List (`rules-easylist*.json`,
+`rules-easyprivacy*.json`, `rules-fanboy-annoyances*.json`) are not MIT: they are distributed under
+CC BY-SA 3.0, one of the two licences The EasyList authors offer their lists under. Credit: The EasyList
+authors, https://easylist.to/. The full notice, `THIRD-PARTY-NOTICES.txt`, ships inside the package and is
+linked from the settings page.

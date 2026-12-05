@@ -14,7 +14,9 @@ import {
 export function isGoogleSyncSupported() {
   return typeof chrome !== 'undefined' &&
     typeof chrome.identity !== 'undefined' &&
-    typeof chrome.identity.getAuthToken === 'function';
+    typeof chrome.identity.getAuthToken === 'function' &&
+    Boolean(chrome.runtime.getManifest().oauth2?.client_id) &&
+    !chrome.runtime.getManifest().oauth2.client_id.includes('YOUR_CLIENT_ID');
 }
 
 // ── Session Identity (for lock fencing) ──────────────────────

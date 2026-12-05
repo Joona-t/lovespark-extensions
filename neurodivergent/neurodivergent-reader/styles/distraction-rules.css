@@ -48,24 +48,30 @@ html[data-nr-hide-ads] iframe[src*="googlesyndication"] {
 
 /* ── Cookie banners ──────────────────────────────────────────────────────────── */
 
-html[data-nr-hide-cookies] [class*="cookie"],
-html[data-nr-hide-cookies] [id*="cookie"],
-html[data-nr-hide-cookies] [class*="consent"],
-html[data-nr-hide-cookies] [class*="gdpr"],
-html[data-nr-hide-cookies] [id*="consent"],
-html[data-nr-hide-cookies] [aria-label*="cookie" i],
-html[data-nr-hide-cookies] #CybotCookiebotDialog,
-html[data-nr-hide-cookies] #onetrust-consent-sdk,
-html[data-nr-hide-cookies] .cc-window,
-html[data-nr-hide-cookies] .cc-banner {
+html[data-nr-hide-cookies] #CybotCookiebotDialog:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #onetrust-consent-sdk:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #onetrust-banner-sdk:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #qc-cmp2-container:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #didomi-host:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #didomi-consent-popup:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #iubenda-cs-banner:not(html):not(body):not(main),
+html[data-nr-hide-cookies] .cc-window:not(html):not(body):not(main),
+html[data-nr-hide-cookies] .cc-banner:not(html):not(body):not(main),
+html[data-nr-hide-cookies] .cmplz-cookiebanner:not(html):not(body):not(main),
+html[data-nr-hide-cookies] #cookiescript_injected:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="cookie-banner" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="cookie-notice" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="cookie-dialog" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="consent-banner" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="consent-dialog" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [class*="gdpr-banner" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [id*="cookie-banner" i]:not(html):not(body):not(main),
+html[data-nr-hide-cookies] [id*="consent-banner" i]:not(html):not(body):not(main) {
   display: none !important;
 }
 
 /* ── Floating / sticky elements (newsletter popups, chat widgets) ──────────── */
 
-html[data-nr-hide-floating] [class*="popup"]:not([role="dialog"]),
-html[data-nr-hide-floating] [class*="newsletter"],
-html[data-nr-hide-floating] [class*="subscribe-modal"],
 html[data-nr-hide-floating] [class*="chat-widget"],
 html[data-nr-hide-floating] [class*="intercom"],
 html[data-nr-hide-floating] [id*="intercom"] {

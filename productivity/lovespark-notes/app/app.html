@@ -3,9 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LoveSpark Notes 💖</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Press+Start+2P&display=swap" rel="stylesheet">
+<title>Notes &amp; Checklists - LoveSpark</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -19,17 +17,17 @@
     </div>
     <div class="search-wrap">
       <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
-      <input type="text" id="searchInput" placeholder="Search notes..." autocomplete="off">
+      <input type="text" id="searchInput" aria-label="Search notes" placeholder="Search notes..." autocomplete="off">
     </div>
     <div class="header-actions">
       <div class="btn-new-wrap">
-        <button class="btn-new" id="btnNew" title="CMD+N">✦ New Note</button>
-        <button class="btn-new-dropdown" id="btnNewDropdown" title="Templates">▾</button>
+        <button class="btn-new" id="btnNew" title="New note (CMD+N)">✦ New Note</button>
+        <button class="btn-new-dropdown" id="btnNewDropdown" title="Templates" aria-label="New note from a template" aria-haspopup="true" aria-expanded="false" aria-controls="templateDropdown">▾</button>
         <div class="template-dropdown" id="templateDropdown" style="display:none"></div>
       </div>
-      <button class="btn-icon" id="btnDaily" title="CMD+D">📋</button>
-      <button class="btn-icon" id="btnExportAll" title="Export all">📦</button>
-      <button class="btn-icon" id="btnImport" title="Import">📥</button>
+      <button class="btn-icon" id="btnDaily" title="Daily brain dump (CMD+D)" aria-label="Daily brain dump">📋</button>
+      <button class="btn-icon" id="btnExportAll" title="Export all" aria-label="Export all notes">📦</button>
+      <button class="btn-icon" id="btnImport" title="Import" aria-label="Import notes">📥</button>
       <div class="sync-area" id="syncArea" style="display:none">
         <button class="sync-signin-btn" id="syncSignIn" style="display:none">Sign in</button>
         <div class="sync-user" id="syncUser" style="display:none">
@@ -46,7 +44,7 @@
         </div>
       </div>
       <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu" aria-label="Change Theme">
         <span id="themeLabel">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -57,7 +55,7 @@
         <button class="theme-option" data-theme="slate">Slate</button>
       </div>
     </div>
-      <button class="btn-icon" id="btnHelp" title="Guide">❓</button>
+      <button class="btn-icon" id="btnHelp" title="Guide" aria-label="Show guide">❓</button>
     </div>
   </header>
 
@@ -97,37 +95,37 @@
       <!-- Editor -->
       <div id="editorWrap" style="display:none">
         <div class="editor-toolbar" id="editorToolbar">
-          <input type="text" id="noteTitle" class="title-input" placeholder="Untitled note..." autocomplete="off">
+          <input type="text" id="noteTitle" class="title-input" aria-label="Note title" placeholder="Untitled note..." autocomplete="off">
           <div class="toolbar-row">
             <div class="category-pills" id="categoryPills"></div>
             <div class="tag-input-wrap">
               <div class="current-tags" id="currentTags"></div>
-              <input type="text" id="tagInput" placeholder="+ tag" autocomplete="off">
+              <input type="text" id="tagInput" aria-label="Add a tag" placeholder="+ tag" autocomplete="off">
             </div>
             <div class="toolbar-right">
               <div class="font-switcher" id="fontSwitcher"></div>
-              <button class="btn-icon-sm" id="btnPin" title="Pin note">💖</button>
-              <button class="btn-icon-sm" id="btnVersions" title="Version history">🕐 <span id="versionCount"></span></button>
-              <button class="btn-icon-sm" id="btnPreview" title="CMD+P">👁</button>
-              <button class="btn-icon-sm" id="btnExport" title="CMD+E">📄</button>
-              <button class="btn-icon-sm" id="btnDistraction" title="CMD+Shift+F">🧘</button>
+              <button class="btn-icon-sm" id="btnPin" title="Pin note" aria-label="Pin note">💖</button>
+              <button class="btn-icon-sm" id="btnVersions" title="Version history" aria-label="Version history">🕐 <span id="versionCount"></span></button>
+              <button class="btn-icon-sm" id="btnPreview" title="Markdown preview (CMD+P)" aria-label="Markdown preview">👁</button>
+              <button class="btn-icon-sm" id="btnExport" title="Export note (CMD+E)" aria-label="Export this note">📄</button>
+              <button class="btn-icon-sm" id="btnDistraction" title="Distraction-free mode (CMD+Shift+F)" aria-label="Distraction-free mode">🧘</button>
             </div>
           </div>
         </div>
 
         <div class="format-row" id="formatRow">
-          <button class="format-row-btn" data-fmt="bullet" title="Bullet list (Cmd+Shift+8)">•</button>
-          <button class="format-row-btn" data-fmt="ordered" title="Ordered list (Cmd+Shift+9)">1.</button>
-          <button class="format-row-btn" data-fmt="checklist" title="Checklist">☐</button>
+          <button class="format-row-btn" data-fmt="bullet" title="Bullet list (Cmd+Shift+8)" aria-label="Bullet list">•</button>
+          <button class="format-row-btn" data-fmt="ordered" title="Ordered list (Cmd+Shift+9)" aria-label="Ordered list">1.</button>
+          <button class="format-row-btn" data-fmt="checklist" title="Checklist" aria-label="Checklist">☐</button>
           <div class="format-row-sep"></div>
-          <button class="format-row-btn" data-fmt="bold" title="Bold (Cmd+B)" style="font-weight:700">B</button>
-          <button class="format-row-btn" data-fmt="italic" title="Italic (Cmd+I)" style="font-style:italic">I</button>
-          <button class="format-row-btn" data-fmt="code" title="Code">&lt;/&gt;</button>
-          <button class="format-row-btn" data-fmt="link" title="Link (Cmd+K)">🔗</button>
+          <button class="format-row-btn" data-fmt="bold" title="Bold (Cmd+B)" aria-label="Bold" style="font-weight:700">B</button>
+          <button class="format-row-btn" data-fmt="italic" title="Italic (Cmd+I)" aria-label="Italic" style="font-style:italic">I</button>
+          <button class="format-row-btn" data-fmt="code" title="Code" aria-label="Code">&lt;/&gt;</button>
+          <button class="format-row-btn" data-fmt="link" title="Link (Cmd+K)" aria-label="Link">🔗</button>
         </div>
 
         <div class="editor-content-area">
-          <textarea id="noteContent" placeholder="Start writing... 💕&#10;&#10;Your ideas live here, safe and sound."></textarea>
+          <textarea id="noteContent" aria-label="Note" placeholder="Start writing... 💕&#10;&#10;Your ideas live here, safe and sound."></textarea>
           <div id="markdownPreview" class="markdown-preview" style="display:none"></div>
         </div>
 
@@ -135,7 +133,7 @@
         <div class="version-drawer" id="versionDrawer" style="display:none">
           <div class="version-drawer-header">
             <span class="version-drawer-title">Version History</span>
-            <button class="btn-close" id="btnCloseVersions">×</button>
+            <button class="btn-close" id="btnCloseVersions" aria-label="Close version history">×</button>
           </div>
           <div class="version-list" id="versionList"></div>
           <div class="version-footer">✦ Last 20 versions kept automatically</div>
@@ -155,7 +153,7 @@
     <div class="guide-card">
       <div class="guide-header">
         <span class="guide-esc">press ESC to close</span>
-        <button class="btn-close" id="btnCloseGuide">×</button>
+        <button class="btn-close" id="btnCloseGuide" aria-label="Close guide">×</button>
       </div>
 
       <div class="guide-body">
@@ -222,15 +220,16 @@
   <!-- Command Palette -->
   <div class="command-palette-overlay" id="commandPalette" style="display:none">
     <div class="command-palette">
-      <input type="text" id="commandSearch" placeholder="Type a command..." autocomplete="off">
+      <input type="text" id="commandSearch" aria-label="Command" placeholder="Type a command..." autocomplete="off">
       <div class="command-list" id="commandList"></div>
     </div>
   </div>
 </div>
 
 <!-- Hidden file input for import -->
-<input type="file" id="importInput" accept=".json,.md" style="display:none">
+<input type="file" id="importInput" aria-label="Import file" accept=".json,.md" style="display:none">
 
+<script src="../lib/lovespark-theme.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

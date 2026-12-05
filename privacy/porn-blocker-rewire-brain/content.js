@@ -33,17 +33,8 @@
         }
 
         if (response && response.blocked) {
-          // Notify background of the block event
-          try {
-            chrome.runtime.sendMessage({
-              type: 'SITE_BLOCKED',
-              url: window.location.href
-            });
-          } catch (e) {
-            console.warn('[Rewire Brain] SITE_BLOCKED notify failed:', e);
-          }
-
-          // Redirect to the blocked page
+          // Redirect to the blocked page (blocked.js counts the block there,
+          // the one place every block passes through)
           const blockedUrl = chrome.runtime.getURL('blocked.html') +
             '?url=' + encodeURIComponent(window.location.href);
           window.location.replace(blockedUrl);

@@ -101,14 +101,16 @@ body.theme-slate {
 /* ── Base ─────────────────────────────────────── */
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html { overflow: hidden; }
 body {
   width: 360px;
-  max-height: 580px;
+  max-height: 520px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
   transition: background 0.3s ease, color 0.3s ease;
-  overflow: hidden;
 }
 
 .popup-container { padding: 14px; position: relative; z-index: 1; }
@@ -229,11 +231,7 @@ body {
 }
 .tab-btn:hover:not(.active) { background: var(--ls-glass-light); }
 
-.tab-panel {
-  display: none;
-  max-height: 280px;
-  overflow-y: auto;
-}
+.tab-panel { display: none; }
 .tab-panel.active { display: block; }
 
 /* ── Panel cards ──────────────────────────────── */
@@ -305,11 +303,29 @@ body {
 
 .slider {
   flex: 1;
+  min-width: 0;
   -webkit-appearance: none;
   appearance: none;
+  height: 32px;           /* the whole row height is the touch target */
+  background: transparent;
+  cursor: pointer;
+}
+.slider::-webkit-slider-runnable-track {
   height: 4px;
   background: var(--ls-glass-border);
   border-radius: 2px;
+}
+.slider::-moz-range-track {
+  height: 4px;
+  background: var(--ls-glass-border);
+  border-radius: 2px;
+}
+.slider::-moz-range-thumb {
+  width: 20px; height: 20px;
+  border: none;
+  border-radius: 50%;
+  background: var(--ls-focus-ring);
+  cursor: pointer;
 }
 .slider:focus-visible {
   outline: 2px solid var(--ls-focus-ring);
@@ -317,6 +333,7 @@ body {
 }
 .slider::-webkit-slider-thumb {
   -webkit-appearance: none;
+  margin-top: -8px;
   width: 20px; height: 20px;
   border-radius: 50%;
   background: var(--ls-focus-ring);
@@ -339,6 +356,8 @@ body {
   border: 1px solid var(--ls-glass-border);
   border-radius: var(--ls-radius-sm);
   padding: 4px 8px;
+  min-height: 32px;
+  min-width: 0;
   font-family: var(--ls-font-body);
   font-size: 11px;
   color: var(--ls-text-dark);
@@ -346,6 +365,13 @@ body {
 }
 .font-select:focus-visible { border-color: var(--ls-focus-ring); box-shadow: var(--ls-glow); outline: 2px solid var(--ls-focus-ring); outline-offset: 2px; }
 
+.voice-note {
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ls-text-dark);
+  margin-top: 6px;
+}
+.popup-actions { margin-top: 4px; }
 .hint-text {
   font-size: 10px;
   color: var(--ls-text-muted);
@@ -373,6 +399,7 @@ body {
   border: 1px solid var(--ls-glass-border);
   border-radius: var(--ls-radius-sm);
   padding: 4px 10px;
+  min-height: 32px;
   font-family: var(--ls-font-body);
   font-size: 11px;
   color: var(--ls-text-dark);
@@ -385,6 +412,7 @@ body {
 
 .action-btn {
   width: 100%;
+  min-height: 32px;
   background: var(--ls-glass-light);
   border: 1px solid var(--ls-glass-border);
   border-radius: var(--ls-radius-sm);
@@ -422,9 +450,9 @@ body {
 }
 
 /* ── Scrollbar ────────────────────────────────── */
-.tab-panel::-webkit-scrollbar { width: 4px; }
-.tab-panel::-webkit-scrollbar-track { background: transparent; }
-.tab-panel::-webkit-scrollbar-thumb {
+body::-webkit-scrollbar { width: 6px; }
+body::-webkit-scrollbar-track { background: transparent; }
+body::-webkit-scrollbar-thumb {
   background: var(--ls-glass-border);
   border-radius: 2px;
 }
@@ -452,6 +480,7 @@ body {
   font-family: var(--ls-font-body);
   font-size: 11px;
   padding: 5px 10px;
+  min-height: 32px;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
   backdrop-filter: blur(6px);
@@ -496,6 +525,7 @@ body {
 .theme-option {
   display: block;
   width: 100%;
+  min-height: 32px;
   padding: 6px 10px;
   border-radius: var(--ls-radius-sm);
   border: none;

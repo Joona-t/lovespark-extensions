@@ -1,5 +1,20 @@
 # Bugs & Iterations
 
+## 2026-12-05: FIX — render loop rests when idle and hidden, reduced motion on the canvas, stale death overlay, Sparky (v1.0.32)
+
+Store audit of December 2026 (`docs/store-audit-2026-12/findings/dreamy-garden.md`).
+
+- **Loop never stopped.** Root cause: `gameLoop` ended with an unconditional `requestAnimationFrame(gameLoop)`, started at page load, so every idle new tab redrew the 500x500 board (400 dots, glows, hair strokes) at the display's refresh rate, and ambient sparkles were spawned on every screen. Fix: `requestFrame()`/`wantsAnotherFrame()`: frames run only during a run or while death sparkles and "+1" texts fade; ambient sparkles only spawn during a run; input, the button and becoming visible request one frame.
+- **Hidden tab.** A hidden tab now pauses a run (the Paused overlay) and cancels the frame loop.
+- **Reduced motion.** `game.js` never checked `prefers-reduced-motion`. Now ambient and death sparkles are off and mushroom pulses hold still (the power-up's end-of-life blink too, so it stays visible); the snake still moves.
+- **P1-2 stale "Oh No".** The 620 ms death-overlay timer is kept and cancelled by `startGame()`, so a quick Space/Enter restart is no longer covered by the old overlay.
+- **Mascot.** Sparky with alt text on the popup header (mascot and title left, theme menu right), the new-tab header and the "taking a nap" screen. Popup is 320 px wide (was 240), the "Show on New Tab" switch is 52x32 with an accessible name, the theme trigger is 32 px tall. Shared lib synced to 75c7ca1.
+
+**Verified:** `tools/fleet-test/probe_games.py` dreamy-idle, dreamy-hidden, dreamy-motion, dreamy-overlay: DEFECT on 1.0.31 (`git archive HEAD`), OK on 1.0.32; `sweep.py` before and after; `ls-check` 0 fail.
+**Not done:** CSS background-position/box-shadow animations (P1-1 CSS part), dropped quick turns (P1-5), DPR (P1-6), `roundRect` on Firefox 109-111 (P1-4), the new-tab policy (P1-3, Joona's call), fonts and locales (P2).
+**Files:** game.js, newtab.html, styles.css, popup.html, popup.css, manifest.json, CHANGELOG.md, lib/lovespark-*.
+
+
 ## : |2026-03-05|||fix: theme title text visibility on beige (#4a7c59 earthy green) and slate (#d4714e terracotta)
 
 **Problem:** |2026-03-05|||fix: theme title text visibility on beige (#4a7c59 earthy green) and slate (#d4714e terracotta)

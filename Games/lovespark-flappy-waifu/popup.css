@@ -21,8 +21,13 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* 340 px wide, at most 520 px tall: the body scrolls instead of the popup
+   growing past it (it measured 617 px). */
+html, body { max-height: 520px; }
+
 body {
-  width: 300px;
+  width: 340px;
+  overflow-y: auto;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
@@ -265,8 +270,12 @@ h1 {
 }
 
 .popup-footer a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 6px;
   font-size: 11px;
-  color: var(--ls-pink-accent);
+  color: var(--ls-pink-deep);
   text-decoration: none;
   cursor: pointer;
 }

@@ -27,8 +27,11 @@ function storageSet(obj) {
 }
 
 // ── Theme dropdown ────────────────────────────────────────────────────────
-// Every theme is this popup's own token block in popup.css. Retro Pink, Dark,
-// Beige and Slate were removed (Joona, 2026-11-01); a saved one falls back to Seoul.
+// The menu is the shared lib's (lib/lovespark-theme.js): a WAI-ARIA menu button,
+// top right, opens downward, keyboard operable (Enter/Space/ArrowDown open it,
+// arrows move, Enter picks, Escape closes). This popup brings its own theme list:
+// every theme is a token block in popup.css. Retro Pink, Dark, Beige and Slate were
+// removed (Joona, 2026-11-01); a saved one falls back to Seoul.
 const THEMES = ['seoul', 'gingham', 'holo', 'neon', 'bubblegum'];
 // Seoul Y2K is the default (Joona, 2026-10-25); a saved choice always wins.
 const DEFAULT_THEME = 'seoul';
@@ -39,86 +42,38 @@ const THEME_NAMES = {
   holo: 'Holo Mochi',
   neon: 'Neon Usagi',
 };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  // The trigger's accessible name carries the current theme (no aria-live inside
-  // a button); the visible label mirrors it.
-  const name = THEME_NAMES[t] || t;
-  const trigger = document.getElementById('themeToggle');
-  if (trigger) {
-    trigger.setAttribute('aria-label', 'Change Theme (current: ' + name + ')');
-    const label = trigger.querySelector('.theme-label');
-    if (label) label.textContent = name;
+(function initThemeMenu() {
+  const lib = globalThis.LoveSparkTheme;
+  if (!lib) return;
+  // The lib's apply() reads these two objects, so replacing their contents gives it
+  // this popup's themes: it removes every theme-* class here and names the theme.
+  lib.THEMES.splice(0, lib.THEMES.length, ...THEMES);
+  Object.keys(lib.THEME_NAMES).forEach((k) => { delete lib.THEME_NAMES[k]; });
+  Object.assign(lib.THEME_NAMES, THEME_NAMES);
+  if (!hasChrome) { // popup opened over file:// for design review: no storage
+    lib.apply(DEFAULT_THEME);
+    return;
   }
-  const status = document.getElementById('themeLabel');
-  if (status) status.textContent = 'Theme: ' + name;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  if (toggle && menu) {
-    const close = () => {
-      menu.classList.remove('open');
-      toggle.setAttribute('aria-expanded', 'false');
-    };
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      menu.classList.toggle('open');
-      toggle.setAttribute('aria-expanded', menu.classList.contains('open'));
-    });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      // Crossfade between themes where the View Transitions API exists;
-      // instant swap otherwise or when reduced motion is preferred.
-      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (document.startViewTransition && !reduce) {
-        document.startViewTransition(() => applyTheme(theme));
-      } else {
-        applyTheme(theme);
-      }
-      void storageSet({ theme });
-      close();
-      toggle.focus();
-    });
-    document.addEventListener('click', close);
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menu.classList.contains('open')) {
-        close();
-        toggle.focus();
-      }
-    });
-  }
-  storageGet(['theme']).then(({ theme }) => {
-    applyTheme(THEMES.includes(theme) ? theme : DEFAULT_THEME);
+  // init() applies the stored theme, or 'retro' when there is none, so store a valid
+  // one first: no stored theme, or a removed one, becomes Seoul.
+  storageGet(['theme']).then(async ({ theme }) => {
+    if (!THEMES.includes(theme)) await storageSet({ theme: DEFAULT_THEME });
+    lib.init();
   });
 })();
 
 // ── Pack picker ───────────────────────────────────────────────────────────
-const STORAGE_KEY_ENABLED = "lovesparkCursorEnabled";
-const STORAGE_KEY_PACK = "lovesparkCursorPack";
-const DEFAULT_PACK = "cyworld-dotti-pointer";
-const Y2K_NAMES = [
-  "honey-bunny", "cyworld-dotti", "coquette-ribbon", "strawberry-milk",
-  "glossy-pearl", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"
-];
-const POINTER_NAMES = ["cyworld-dotti", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"];
-const Y2K_PACKS = [...Y2K_NAMES.map((n) => `${n}-emoji`), ...POINTER_NAMES.map((n) => `${n}-pointer`)];
-const ALLOWED_PACKS = new Set(Y2K_PACKS);
-// Stale IDs from removed collections (New Collection, then the OG PNG packs on
-// 2026-11-01) — migrated to the default on first load after upgrade
-const STALE_PACKS = new Set([
-  "moonlight-rose", "candy-floss", "cyber-cherry",
-  "mint-blossom", "golden-hour", "holographic", "obsidian-heart",
-  "retro-pink", "sakura-peach", "starlight-purple"
-]);
+// Pack lists, migration and storage keys: packs.js (shared with the service worker).
+const PACKS = globalThis.LOVESPARK_PACKS;
+const STORAGE_KEY_ENABLED = PACKS.KEYS.enabled;
+const STORAGE_KEY_PACK = PACKS.KEYS.pack;
+const STORAGE_KEY_ANIM = PACKS.KEYS.animations;
+const DEFAULT_PACK = PACKS.DEFAULT;
+const FRAME_COUNTS = globalThis.LOVESPARK_CURSOR_FRAMES || {};
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const toggle = document.getElementById("cursorToggle");
+const animToggle = document.getElementById("animToggle");
 const statusText = document.getElementById("statusText");
 const themeItems = Array.from(document.querySelectorAll(".theme-item"));
 const previewPage = document.getElementById("previewPage");
@@ -131,23 +86,43 @@ const pvText = document.getElementById("pvText");
 // rather than read back from the DOM, so a fast ON/OFF toggle before loadState()
 // finishes can't clobber the saved pack with DEFAULT_PACK.
 let currentPack = DEFAULT_PACK;
+let animationsOn = !reducedMotion.matches;
 
-function sanitizePack(pack) {
-  if (typeof pack === "string" && ALLOWED_PACKS.has(pack)) {
-    return pack;
+// Retired packs map to their replacement, unknown ones to the default; the Classic
+// packs are valid again (restored in v1.1.45).
+const sanitizePack = PACKS.sanitize;
+
+// Same hotspots as css/<pack>.css (gen_css.mjs). With Animations on, the preview
+// uses the source SVGs, which animate the way the page's PNG frames do; with
+// Animations off it shows frame 0, as pages do.
+function previewCursors(pack) {
+  if (PACKS.isClassic(pack)) {
+    return {
+      def: `url("cursors/${pack}/cursor_default_32.png") 3 1, auto`,
+      ptr: `url("cursors/${pack}/cursor_link_32.png") 3 1, pointer`
+    };
   }
-  return DEFAULT_PACK;
+  const isEmoji = pack.endsWith("-emoji");
+  const file = (kind) => (animationsOn ? `cursors/${pack}/${kind}.svg` : `cursors/${pack}/frames/${kind}-0.png`);
+  return {
+    def: `url("${file("default")}") ${isEmoji ? "16 16" : "5 4"}, auto`,
+    ptr: `url("${file("pointer")}") ${isEmoji ? "15 12" : "11 3"}, pointer`
+  };
 }
 
-// Same hotspots as content_script.js buildCursorCSS(). The preview uses the source
-// SVGs, which animate the way the page's PNG frames do; their per-move cost only
-// matters on pages, not in this small popup.
-function previewCursors(pack) {
-  const isEmoji = pack.endsWith("-emoji");
-  return {
-    def: `url("cursors/${pack}/default.svg") ${isEmoji ? "16 16" : "5 4"}, auto`,
-    ptr: `url("cursors/${pack}/pointer.svg") ${isEmoji ? "15 12" : "11 3"}, pointer`
-  };
+// The pack chips animate (SMIL SVGs) only while Animations is on; off shows frame 0,
+// so nothing in the popup moves either.
+function applyChipMotion() {
+  themeItems.forEach((item) => {
+    const pack = item.dataset.pack;
+    if (!FRAME_COUNTS[pack]) return; // Classic packs: still PNGs already
+    const imgs = item.querySelectorAll(".cursor-chip img");
+    ["default", "pointer"].forEach((kind, i) => {
+      if (!imgs[i]) return;
+      const src = animationsOn ? `cursors/${pack}/${kind}.svg` : `cursors/${pack}/frames/${kind}-0.png`;
+      if (imgs[i].getAttribute("src") !== src) imgs[i].setAttribute("src", src);
+    });
+  });
 }
 
 function packDisplayName(pack) {
@@ -188,6 +163,8 @@ function revealItem(item) {
 
 function render(enabled, pack) {
   toggle.checked = enabled;
+  animToggle.checked = animationsOn;
+  applyChipMotion();
   statusText.textContent = `Cursors: ${enabled ? "ON" : "OFF"}`;
   const safe = sanitizePack(pack);
   currentPack = safe;
@@ -226,18 +203,25 @@ async function saveAndBroadcast(enabled, pack) {
 }
 
 async function loadState() {
-  const result = await storageGet([STORAGE_KEY_ENABLED, STORAGE_KEY_PACK]);
+  const result = await storageGet([STORAGE_KEY_ENABLED, STORAGE_KEY_PACK, STORAGE_KEY_ANIM]);
   const enabled = typeof result[STORAGE_KEY_ENABLED] === "boolean" ? result[STORAGE_KEY_ENABLED] : true;
-  let pack = result[STORAGE_KEY_PACK];
-  if (typeof pack === "string" && STALE_PACKS.has(pack)) {
-    // Migrate stale New Collection ID to default and persist so content_script reloads correctly
-    pack = DEFAULT_PACK;
-    await storageSet({ [STORAGE_KEY_PACK]: DEFAULT_PACK });
-  } else {
-    pack = sanitizePack(pack);
+  // No stored choice: follow the system's reduced-motion setting, as pages do.
+  animationsOn = typeof result[STORAGE_KEY_ANIM] === "boolean" ? result[STORAGE_KEY_ANIM] : !reducedMotion.matches;
+  const stored = result[STORAGE_KEY_PACK];
+  const pack = sanitizePack(stored);
+  if (typeof stored === "string" && stored !== pack) {
+    // A retired or unknown id: persist the replacement (the service worker does the same).
+    await storageSet({ [STORAGE_KEY_PACK]: pack });
   }
   render(enabled, pack);
 }
+
+animToggle.addEventListener("change", () => {
+  // An explicit choice, stored, always wins over the system setting.
+  animationsOn = animToggle.checked;
+  render(toggle.checked, getCurrentPack());
+  void storageSet({ [STORAGE_KEY_ANIM]: animationsOn });
+});
 
 toggle.addEventListener("change", () => {
   void saveAndBroadcast(toggle.checked, getCurrentPack());

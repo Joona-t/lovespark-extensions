@@ -1,0 +1,52 @@
+baseline, heavy page, no extension: 7529 nodes, load 125 ms main thread, heap 9.42 MB, idle 0.07% main thread
+
+extension                          ver      load     pages   console    failed exceptions  overlaps     small   unnamed  sideways   clipped no_mascot      case   heavy page: +heap MB  +listeners  idle %
+lovespark-retro-cursor             1.1.44   ok           1         0         0         0         0         0         0         0         1         0         0      +5.51         +21    0.07
+lovespark-adblock                  1.1.2    ok           3         0         0         0         0         3         0         1         0         0         0   (no content script on ordinary pages)
+anti-brainrot                      1.0.43   ok           3         0         0         0         0        17         0         1         0         0         0   (no content script on ordinary pages)
+i-dont-want-cookies                1.0.38   ok           3         0         0         0         0         6         2         0         0         2         0      +0.34          +0    0.06
+lovespark-focus                    1.1.45   ok           7         0         0         0         0        45        11         0         0         2         0      +0.20          +0    0.08
+cozy-toolkit                       1.1.37   ok           5         0         0         0         0        12         0         0         0         0         0      +0.50         +15    0.07
+porn-blocker-rewire-brain          2.4.7    ok           9         0         0         0         3         0         4         1         0         0         0      +0.35          +1    0.07
+lovespark-reddit-promoted-block    1.0.30   ok           1         0         0         0         0         3         0         0         0         0         0   (no content script on ordinary pages)
+lovespark-flappy-waifu             1.0.41   ok           5         0         0         0         0        12         0         0         0         2         0   (no content script on ordinary pages)
+lovespark-notes                    1.0.42   ok           5       164       160         0         0        22         5         1         0         0         0   (no content script on ordinary pages)
+dreamy-garden                      1.0.31   ok           3         0         0         0         0         4         1         0         0         3         0   (no content script on ordinary pages)
+neurodivergent-reader              1.0.34   ok           3         0         0         0         0        17         4         0         0         0         0   (no content script on ordinary pages)
+public-knowledge-unblocker         1.0.26   ok           0         0         0         0         0         0         0         0         0         0         0   (no content script on ordinary pages)
+focus-blossom                      1.0.48   ok           5         0         0         0         0         3         4         0         0         0         0   (no content script on ordinary pages)
+lovespark-sponsor-skip             2.0.36   ok           3         0         0         0         0        22        16         0         0         0         0   (no content script on ordinary pages)
+lovespark-popup-blocker            1.0.38   ok           1         0         0         0         0         4         0         0         0         0         0      +0.29          +8    0.09
+lovespark-read-aloud               1.0.33   ok           1         0         0         0         0         0         0         0         0         0         0   (no content script on ordinary pages)
+are-you-cooked                     2.1.36   ok           3         0         0         0         0         3         0         0         0         0         2   (no content script on ordinary pages)
+lovespark-doomscroll               0.1.39   ok           1         0         0         0         0         3         0         0         0         0         0   (no content script on ordinary pages)
+
+notes
+  lovespark-adblock settings.html@375: scrolls sideways, content 378 px wide
+  anti-brainrot popup.html@360: popup content 360x936 px
+  anti-brainrot settings.html@375: scrolls sideways, content 420 px wide
+  i-dont-want-cookies settings.html@375: no mascot image
+  i-dont-want-cookies settings.html@1280: no mascot image
+  lovespark-focus blocked.html@375: no mascot image
+  lovespark-focus blocked.html@1280: no mascot image
+  lovespark-focus popup.html@360: popup content 360x698 px
+  cozy-toolkit popup/popup.html@360: popup content 360x745 px
+  porn-blocker-rewire-brain dashboard.html@375: overlap 🌸 LoveSpark.love x ⚙ Settings (37x21px)
+  porn-blocker-rewire-brain dashboard.html@375: overlap ☕ Ko-fi x ⚙ Settings (62x21px)
+  porn-blocker-rewire-brain options.html@375: overlap LoveSpark x ☕ Support us (89x21px)
+  porn-blocker-rewire-brain options.html@375: scrolls sideways, content 410 px wide
+  porn-blocker-rewire-brain popup.html@360: could not be opened as a tab (Page.goto: Target page, context or browser has been closed)
+  lovespark-flappy-waifu game.html@375: no mascot image
+  lovespark-flappy-waifu game.html@1280: no mascot image
+  lovespark-flappy-waifu popup.html@360: popup content 360x617 px
+  lovespark-notes popup/popup.html@360: scrolls sideways, content 380 px wide
+  lovespark-notes popup/popup.html@360: popup content 380x600 px
+  dreamy-garden newtab.html@375: no mascot image
+  dreamy-garden newtab.html@1280: no mascot image
+  dreamy-garden popup.html@360: no mascot image
+  neurodivergent-reader popup/popup.html@360: popup content 360x618 px
+  focus-blossom popup.html@360: popup content 360x816 px
+  lovespark-sponsor-skip popup.html@360: popup content 360x681 px
+  are-you-cooked: file name case: popup.html: mascot.png (file on disk is 'Mascot.png')
+  are-you-cooked: file name case: warning.html: mascot.png (file on disk is 'Mascot.png')
+  lovespark-doomscroll popup.html@360: popup content 360x877 px

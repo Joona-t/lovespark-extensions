@@ -23,8 +23,14 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+html { overflow: hidden; }
+
+/* The popup stays within 520 px; the body scrolls instead of growing the window. */
 body {
   width: 360px;
+  max-height: 520px;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);

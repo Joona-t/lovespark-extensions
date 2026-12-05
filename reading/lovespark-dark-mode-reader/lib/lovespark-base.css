@@ -70,7 +70,8 @@
   transition: background 0.15s;
 }
 
-.theme-option:hover { background: var(--ls-glass); }
+.theme-option:hover,
+.theme-option:focus { background: var(--ls-glass); }
 .theme-option.active { color: var(--ls-pink-accent); font-weight: 500; }
 
 body { transition: background 0.3s ease, color 0.3s ease; }

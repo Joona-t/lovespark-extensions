@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.4.7",
+  "version": "2.4.9",
   "description": "__MSG_extDescription__",
   "permissions": [
     "storage",
@@ -80,14 +80,6 @@
     {
       "resources": [
         "blocked.html",
-        "blocked.js",
-        "quotes.js",
-        "resources.js",
-        "xp.js",
-        "dashboard.html",
-        "dashboard.js",
-        "onboarding.html",
-        "onboarding.js",
         "image-blur.css",
         "lib/nsfwjs/nsfwjs.min.js",
         "lib/nsfwjs/model/model.json",
@@ -106,7 +98,7 @@
       "id": "porn-blocker@lovespark.suite",
       "data_collection_permissions": {
         "is_exempt": true,
-        "justification": "This extension does not collect, transmit, or store any user data."
+        "justification": "Nothing is collected or transmitted. The extension keeps its data only in local browser storage on the device: block lists, settings, streak and counters, the host names of blocked sites, reflection notes (30 days), sites the user noted, journal entries and the reason given at onboarding. Settings can export or delete all of it."
       }
     }
   },

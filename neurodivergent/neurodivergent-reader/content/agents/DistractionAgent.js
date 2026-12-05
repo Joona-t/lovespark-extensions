@@ -35,6 +35,7 @@ class DistractionAgent {
       hideFloating: true,
     };
     this._observer = null;
+    this._consentScroll = LoveSparkConsentScroll.create();
     this._debounceTimer = null;
     this._epoch = 0;
   }
@@ -92,9 +93,12 @@ class DistractionAgent {
         html.removeAttribute(attr);
       }
     }
+    if (this._enabled && this._settings.hideCookieBanners) this._consentScroll.start();
+    else this._consentScroll.stop();
   }
 
   _clearAttributes() {
+    this._consentScroll.stop();
     const html = document.documentElement;
     for (const attr of Object.values(DISTRACTION_ATTRS)) {
       html.removeAttribute(attr);

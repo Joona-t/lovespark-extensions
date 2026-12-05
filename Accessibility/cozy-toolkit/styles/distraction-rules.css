@@ -31,24 +31,30 @@ html[data-cozy-hide-ads] iframe[src*="googlesyndication"] {
 
 /* ── Cookie banners ──────────────────────────────────────────────────────────── */
 
-html[data-cozy-hide-cookies] [class*="cookie"],
-html[data-cozy-hide-cookies] [id*="cookie"],
-html[data-cozy-hide-cookies] [class*="consent"],
-html[data-cozy-hide-cookies] [class*="gdpr"],
-html[data-cozy-hide-cookies] [id*="consent"],
-html[data-cozy-hide-cookies] [aria-label*="cookie" i],
-html[data-cozy-hide-cookies] #CybotCookiebotDialog,
-html[data-cozy-hide-cookies] #onetrust-consent-sdk,
-html[data-cozy-hide-cookies] .cc-window,
-html[data-cozy-hide-cookies] .cc-banner {
+html[data-cozy-hide-cookies] #CybotCookiebotDialog:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #onetrust-consent-sdk:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #onetrust-banner-sdk:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #qc-cmp2-container:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #didomi-host:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #didomi-consent-popup:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #iubenda-cs-banner:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] .cc-window:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] .cc-banner:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] .cmplz-cookiebanner:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] #cookiescript_injected:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="cookie-banner" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="cookie-notice" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="cookie-dialog" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="consent-banner" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="consent-dialog" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [class*="gdpr-banner" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [id*="cookie-banner" i]:not(html):not(body):not(main),
+html[data-cozy-hide-cookies] [id*="consent-banner" i]:not(html):not(body):not(main) {
   display: none !important;
 }
 
 /* ── Floating / sticky elements ──────────────────────────────────────────────── */
 
-html[data-cozy-hide-floating] [class*="popup"]:not([role="dialog"]),
-html[data-cozy-hide-floating] [class*="newsletter"],
-html[data-cozy-hide-floating] [class*="subscribe-modal"],
 html[data-cozy-hide-floating] [class*="chat-widget"],
 html[data-cozy-hide-floating] [class*="intercom"],
 html[data-cozy-hide-floating] [id*="intercom"] {

@@ -3,21 +3,22 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I Don't Want Cookies</title>
+<title>Cookie Banner Blocker - LoveSpark</title>
 <link rel="stylesheet" href="lib/lovespark-fonts.css">
+<link rel="stylesheet" href="lib/lovespark-base.css">
 <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="lib/lovespark-footer.css">
 </head>
-<body>
+<body role="dialog" aria-labelledby="popupTitle">
 
 <div id="root">
 
   <!-- Header -->
   <header>
     <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="mascot" width="32" height="32">
-    <span class="logo-text">🍪 I Don't Want<br><span class="logo-sub">Cookies 💕</span></span>
+    <span class="logo-text" id="popupTitle">🍪 I Don't Want<br><span class="logo-sub">Cookies 💕</span></span>
     <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-controls="themeMenu">
         <span id="themeLabel">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -59,7 +60,7 @@
     <div class="site-row">
       <span class="site-icon">📍</span>
       <span id="site-domain" class="site-domain">—</span>
-      <button id="whitelist-btn" class="wl-btn">☆ Allow</button>
+      <button id="whitelist-btn" class="wl-btn" aria-label="Allow cookie banners on this site" aria-pressed="false">☆ Allow</button>
     </div>
   </section>
 
@@ -86,6 +87,7 @@
 </div>
 
 <script src="lib/lovespark-footer.js"></script>
+<script src="lib/lovespark-theme.js"></script>
 <script src="popup.js"></script>
 </body>
 </html>

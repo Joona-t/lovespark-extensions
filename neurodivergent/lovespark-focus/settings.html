@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveSpark Focus — Settings</title>
+  <title>Pomodoro Timer &amp; Site Blocker - LoveSpark</title>
   <link rel="stylesheet" href="lib/lovespark-fonts.css">
   <link rel="stylesheet" href="settings.css">
 </head>
@@ -41,7 +41,7 @@
 
     <div class="duration-grid">
       <div class="duration-item">
-        <label class="dur-label">Focus</label>
+        <label class="dur-label" for="focusDuration">Focus</label>
         <div class="dur-control">
           <button class="dur-btn" data-key="focusDuration" data-delta="-1">−</button>
           <input class="dur-input" id="focusDuration" type="number" min="1" max="120" value="25">
@@ -51,7 +51,7 @@
       </div>
 
       <div class="duration-item">
-        <label class="dur-label">Short Break</label>
+        <label class="dur-label" for="shortBreakDuration">Short Break</label>
         <div class="dur-control">
           <button class="dur-btn" data-key="shortBreakDuration" data-delta="-1">−</button>
           <input class="dur-input" id="shortBreakDuration" type="number" min="1" max="30" value="5">
@@ -61,7 +61,7 @@
       </div>
 
       <div class="duration-item">
-        <label class="dur-label">Long Break</label>
+        <label class="dur-label" for="longBreakDuration">Long Break</label>
         <div class="dur-control">
           <button class="dur-btn" data-key="longBreakDuration" data-delta="-1">−</button>
           <input class="dur-input" id="longBreakDuration" type="number" min="1" max="60" value="15">
@@ -71,7 +71,7 @@
       </div>
 
       <div class="duration-item">
-        <label class="dur-label">Long break every</label>
+        <label class="dur-label" for="longBreakInterval">Long break every</label>
         <div class="dur-control">
           <button class="dur-btn" data-key="longBreakInterval" data-delta="-1">−</button>
           <input class="dur-input" id="longBreakInterval" type="number" min="2" max="8" value="4">
@@ -127,7 +127,7 @@
     <p class="setting-desc" style="margin-bottom:10px">Blocked domains (active during focus sessions):</p>
 
     <div class="add-row">
-      <input id="site-input" type="text" class="text-input" placeholder="reddit.com" autocomplete="off">
+      <input id="site-input" type="text" class="text-input" placeholder="reddit.com" autocomplete="off" aria-label="Domain to block">
       <button id="site-add" class="btn btn-primary">Add</button>
     </div>
 

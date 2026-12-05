@@ -198,7 +198,7 @@ const Game = (() => {
     { type: 'score',    target: 30, desc: 'Score 30 in one run',         hearts: 100, diff: 'hard' },
     { type: 'graze',    target: 2,  desc: 'Get 2 Perfect grazes',        hearts: 90,  diff: 'hard' },
     { type: 'combo',    target: 15, desc: 'Reach a 15-combo',            hearts: 100, diff: 'hard' },
-    { type: 'medal',    target: 'Gold', desc: 'Earn Gold medal or higher',hearts: 80, diff: 'hard' },
+    { type: 'medal',    target: 1, medal: 'Gold', desc: 'Earn Gold medal or higher',hearts: 80, diff: 'hard' },
   ];
 
   // ─── Mastery tiers ───
@@ -296,61 +296,66 @@ const Game = (() => {
   }
 
   // ─── Background music (BGM) ───
-  // Looping ambient track. Lifecycle: hydrate prefs → user gesture starts audioCtx →
-  // loadBgm decodes file → bgmStart on game start → keeps playing across deaths.
-  let bgmBuffer = null;
-  let bgmSource = null;       // active AudioBufferSourceNode (loop=true)
+  // Looping track, streamed from an <audio loop> element through the audio
+  // graph (createMediaElementSource). It used to be decoded whole with
+  // decodeAudioData: 123 s of stereo 44.1 kHz float PCM, about 43 MB held for
+  // the life of the tab. Lifecycle: hydrate prefs -> user gesture starts
+  // audioCtx -> loadBgm creates the element -> bgmStart on game start -> keeps
+  // playing across deaths; paused with the audio context when the tab is hidden.
+  let bgmEl = null;           // HTMLAudioElement (loop)
+  let bgmReady = false;       // element can play
+  let bgmPlaying = false;     // started and not stopped
   let bgmGainNode = null;     // dedicated gain — independent of SFX
   let bgmEnabled = true;
   let bgmVolume = 0.25;
   let bgmHydrated = false;
 
   function loadBgm() {
-    if (!audioCtx || bgmBuffer) return;
-    fetch('audio/bgm-main.mp3')
-      .then(r => r.arrayBuffer())
-      .then(buf => audioCtx.decodeAudioData(buf))
-      .then(decoded => {
-        bgmBuffer = decoded;
-        if (bgmEnabled && bgmHydrated && loopActive && !bgmSource) bgmStart();
-      })
-      .catch(() => {});
+    if (!audioCtx || bgmEl) return;
+    try {
+      bgmEl = new Audio('audio/bgm-main.mp3');
+      bgmEl.loop = true;
+      bgmEl.preload = 'auto';
+      const node = audioCtx.createMediaElementSource(bgmEl);
+      bgmGainNode = audioCtx.createGain();
+      bgmGainNode.gain.value = 0;
+      node.connect(bgmGainNode);
+      bgmGainNode.connect(audioCtx.destination);
+      bgmEl.addEventListener('canplay', () => {
+        bgmReady = true;
+        if (bgmEnabled && bgmHydrated && loopActive && !bgmPlaying) bgmStart();
+      }, { once: true });
+      bgmEl.addEventListener('error', () => console.warn('[lovespark-flappy-waifu] music failed to load'));
+    } catch (err) { console.warn('[lovespark-flappy-waifu] music:', err); }
   }
 
   function bgmStart() {
     if (!audioCtx || audioCtx.state !== 'running') return;
-    if (!bgmBuffer || bgmSource) return;
-    const src = audioCtx.createBufferSource();
-    const gain = audioCtx.createGain();
-    src.buffer = bgmBuffer;
-    src.loop = true;
+    if (!bgmReady || bgmPlaying || document.hidden) return;
     const now = audioCtx.currentTime;
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(bgmVolume, now + 1.2);
-    src.connect(gain);
-    gain.connect(audioCtx.destination);
-    src.start(0);
-    bgmSource = src;
-    bgmGainNode = gain;
+    bgmGainNode.gain.cancelScheduledValues(now);
+    bgmGainNode.gain.setValueAtTime(0, now);
+    bgmGainNode.gain.linearRampToValueAtTime(bgmVolume, now + 1.2);
+    bgmPlaying = true;
+    const p = bgmEl.play();
+    if (p && p.catch) p.catch(err => { bgmPlaying = false; console.warn('[lovespark-flappy-waifu] music play:', err); });
   }
 
   function bgmStop(fadeMs) {
-    if (!bgmSource || !bgmGainNode || !audioCtx) return;
+    if (!bgmPlaying || !bgmGainNode || !audioCtx) return;
     const now = audioCtx.currentTime;
     const fadeSec = (fadeMs == null ? 600 : fadeMs) / 1000;
     const currentVal = bgmGainNode.gain.value;
     bgmGainNode.gain.cancelScheduledValues(now);
     bgmGainNode.gain.setValueAtTime(currentVal, now);
     bgmGainNode.gain.linearRampToValueAtTime(0, now + fadeSec);
-    const src = bgmSource;
-    bgmSource = null;
-    bgmGainNode = null;
-    setTimeout(() => { try { src.stop(); } catch (e) {} }, (fadeSec * 1000) + 50);
+    bgmPlaying = false;
+    setTimeout(() => { if (!bgmPlaying && bgmEl) bgmEl.pause(); }, (fadeSec * 1000) + 50);
   }
 
   function bgmSetVolume(v01) {
     bgmVolume = Math.max(0, Math.min(1, +v01 || 0));
-    if (bgmGainNode && audioCtx) {
+    if (bgmPlaying && bgmGainNode && audioCtx) {
       const now = audioCtx.currentTime;
       const currentVal = bgmGainNode.gain.value;
       bgmGainNode.gain.cancelScheduledValues(now);
@@ -363,7 +368,7 @@ const Game = (() => {
     bgmEnabled = !!en;
     updateMuteButton();
     if (bgmEnabled) {
-      if (audioCtx && audioCtx.state === 'running' && bgmBuffer && !bgmSource) bgmStart();
+      if (audioCtx && audioCtx.state === 'running' && bgmReady && !bgmPlaying) bgmStart();
     } else {
       bgmStop();
     }
@@ -574,7 +579,7 @@ const Game = (() => {
     'highestMedal', 'lastPlayed', 'hearts', 'heartsLifetime',
     'streak', 'streakBest', 'streakShields', 'streakLastDate',
     'dailyChallengeDate', 'dailyChallengeIdx', 'dailyChallengeProgress', 'dailyChallengeComplete',
-    'totalGrazeClose', 'totalGrazeGraze', 'totalGrazePerfect',
+    'totalGrazeClose', 'totalGrazeGraze', 'totalGrazePerfect', 'streakRewardDate',
   ];
 
   function hashDate(str) {
@@ -583,7 +588,12 @@ const Game = (() => {
     return Math.abs(h);
   }
 
-  function getTodayStr() { return new Date().toISOString().slice(0, 10); }
+  // The player's local calendar day (YYYY-MM-DD). toISOString() gave the UTC
+  // date, so the daily challenge and the streak rolled over at UTC midnight.
+  function getTodayStr() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
 
   function pickDailyChallenge(dateStr, playerBest) {
     const pool = CHALLENGE_POOL.filter(c => {
@@ -724,7 +734,10 @@ const Game = (() => {
         else if (streak === 7) streakH = HEART_REWARDS.streakDay7;
         else if (streak === 14) streakH = HEART_REWARDS.streakDay14;
         else if (streak === 30) streakH = HEART_REWARDS.streakDay30;
-        if (streakH > 0 && newTotalGames > (data.totalGames || 0)) {
+        // Paid once per day (the old check, newTotalGames > totalGames, was
+        // always true, so every run of the day paid the streak reward again).
+        const streakPaidToday = data.streakRewardDate === getTodayStr();
+        if (streakH > 0 && !streakPaidToday) {
           runHeartsBreakdown.streak = streakH; runHearts += streakH;
         }
         // Run grade
@@ -752,6 +765,7 @@ const Game = (() => {
           dailyChallengeComplete,
           streak, streakBest, streakShields, streakLastDate,
         };
+        if (streakH > 0 && !streakPaidToday) updated.streakRewardDate = getTodayStr();
         chrome.storage.local.set(updated);
       });
     } else {
@@ -772,7 +786,9 @@ const Game = (() => {
     else if (c.type === 'nearMiss' && nearMisses >= c.target) progress = c.target;
     else if (c.type === 'combo' && bestCombo >= c.target) progress = c.target;
     else if (c.type === 'graze' && perfectGrazes >= c.target) progress = c.target;
-    else if (c.type === 'medal' && medal && medal.name === c.target) progress = 1;
+    // "Gold or higher": any medal whose threshold reaches the challenge medal's.
+    // (target used to be the string 'Gold', so `1 >= 'Gold'` was never true.)
+    else if (c.type === 'medal' && medal && medal.threshold >= (getMedalByName(c.medal) || MEDALS[2]).threshold) progress = 1;
     if (c.type === 'games') progress = Math.min(dailyChallengeProgress + 1, c.target);
     if (c.type === 'pipes') progress = Math.min(dailyChallengeProgress + score, c.target);
     dailyChallengeProgress = progress;
@@ -1823,7 +1839,7 @@ const Game = (() => {
     // V2: Start ambient pulse
     startPulse();
     // BGM: kick off if enabled and ready (else loadBgm callback will start it on decode)
-    if (bgmEnabled && bgmHydrated && audioCtx && audioCtx.state === 'running' && bgmBuffer && !bgmSource) {
+    if (bgmEnabled && bgmHydrated && audioCtx && audioCtx.state === 'running' && bgmReady && !bgmPlaying) {
       bgmStart();
     }
   }
@@ -1854,10 +1870,25 @@ const Game = (() => {
     handleInput();
   }, { passive: false });
 
+  // Hidden tab: the frame loop stops and so does every sound. The music used to
+  // keep playing from a background tab because only the frame loop was stopped.
+  let audioSuspendedByHide = false;
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       if (loopActive) cancelAnimationFrame(rafId);
+      if (bgmEl && !bgmEl.paused) bgmEl.pause();
+      if (audioCtx && audioCtx.state === 'running') {
+        audioSuspendedByHide = true;
+        audioCtx.suspend().catch(() => {});
+      }
     } else {
+      const resumed = audioSuspendedByHide && audioCtx ? audioCtx.resume() : Promise.resolve();
+      audioSuspendedByHide = false;
+      resumed.then(() => {
+        if (document.hidden) return;
+        if (bgmPlaying && bgmEl && bgmEl.paused) bgmEl.play().catch(() => {});
+        else if (!bgmPlaying && loopActive && bgmEnabled && bgmHydrated) bgmStart();
+      }).catch(() => {});
       if (loopActive) {
         lastTime = performance.now();
         rafId = requestAnimationFrame(loop);

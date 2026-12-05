@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "YouTube Sponsor Skip"
+    "message": "Sponsor Skip for YouTube - LoveSpark"
   },
   "extDescription": {
-    "message": "Auto-skip YouTube sponsors, intros & outros. Three skip modes, progress bar visualization, channel whitelisting. SponsorBlock 💕"
+    "message": "Skip sponsored segments, intros and outros on YouTube using community data from SponsorBlock."
   }
 }

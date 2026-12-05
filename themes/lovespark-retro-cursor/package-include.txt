@@ -1,0 +1,5 @@
+# Loaded through computed paths (tools/build/package.py --report):
+# background.js insertCSS/registerContentScripts files: css/<pack>.css and css/off.css
+css/*.css
+# content_script.js getURL frames (also reached through web_accessible_resources)
+cursors/*/frames/*.png

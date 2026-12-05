@@ -1,0 +1,26 @@
+/* demo.css — demo only: the minimum popup frame most LoveSpark popups use. */
+html, body { margin: 0; }
+body {
+  width: 100%;
+  min-height: 100vh;
+  background: var(--ls-bg-gradient);
+  color: var(--ls-text-dark, #5c1a36);
+  font-family: var(--ls-font-body, 'DM Mono', monospace);
+  box-sizing: border-box;
+}
+.popup-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 14px;
+}
+.popup-header .mascot { width: 48px; height: 32px; object-fit: contain; }
+.popup-title { font-weight: 700; font-size: 14px; }
+.card {
+  margin: 0 14px;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--ls-glass, rgba(255, 255, 255, 0.45));
+  border: 1px solid var(--ls-glass-border, rgba(255, 255, 255, 0.4));
+  font-size: 12px;
+}

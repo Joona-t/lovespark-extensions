@@ -1,0 +1,8 @@
+{
+  "extName": {
+    "message": "Link Cleaner - Remove URL Tracking | LoveSpark"
+  },
+  "extDescription": {
+    "message": "Remove supported tracking parameters from web links and navigation URLs. Includes a pause control and local settings."
+  }
+}

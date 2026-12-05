@@ -156,12 +156,6 @@ async function init() {
     siteDisableBtn.textContent = 'N/A';
   }
 
-  // Populate TTS voices
-  populateVoices();
-  if (speechSynthesis.onvoiceschanged !== undefined) {
-    speechSynthesis.onvoiceschanged = populateVoices;
-  }
-
   // Cute message rotation (skip if user prefers reduced motion)
   const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!prefersReducedMotion.matches) {
@@ -174,21 +168,6 @@ async function init() {
         cuteMsgEl.style.opacity = '1';
       }, 200);
     }, 3500);
-  }
-}
-
-function populateVoices() {
-  const voiceSelect = $('tts-voice');
-  const voices = speechSynthesis.getVoices();
-  voiceSelect.length = 1; // Keep "Default"
-  for (const v of voices) {
-    const opt = document.createElement('option');
-    opt.value = v.name;
-    opt.textContent = `${v.name} (${v.lang})`;
-    voiceSelect.appendChild(opt);
-  }
-  if (settings?.tts?.voice) {
-    voiceSelect.value = settings.tts.voice;
   }
 }
 
@@ -323,7 +302,6 @@ function readFromUI() {
 
   settings.tts.enabled = $('tts-toggle').checked;
   settings.tts.speed = parseInt($('tts-speed').value, 10) / 100;
-  settings.tts.voice = $('tts-voice').value;
 
   settings.writing.enabled = $('writing-toggle').checked;
   settings.writing.fontInForms = $('writing-font').checked;

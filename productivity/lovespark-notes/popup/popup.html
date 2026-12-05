@@ -3,19 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LoveSpark Notes</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Lora:ital,wght@0,400;0,500;0,700;1,400;1,500&family=Press+Start+2P&display=swap" rel="stylesheet">
+<title>Notes &amp; Checklists - LoveSpark</title>
+<!-- Shared LoveSpark base first, so popup.css overrides any drift -->
+<link rel="stylesheet" href="../lib/lovespark-base.css">
 <link rel="stylesheet" href="popup.css">
-  <link rel="stylesheet" href="../lib/lovespark-footer.css">
+<link rel="stylesheet" href="../lib/lovespark-footer.css">
 </head>
-<body>
+<body role="dialog" aria-labelledby="popupTitle">
 
 <div class="popup-container">
   <header class="popup-header">
     <div class="header-left">
       <img src="../mascot.png" alt="Sparky — LoveSpark mascot" class="mascot">
-      <span class="title"><span class="love">Love</span>Spark Notes</span>
+      <span class="title" id="popupTitle"><span class="love">Love</span>Spark Notes</span>
     </div>
     <div class="header-right">
       <div class="sync-area" id="syncArea" style="display:none">
@@ -34,7 +34,7 @@
         </div>
       </div>
       <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="themeMenu" aria-label="Change Theme">
         <span id="themeLabel">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -45,23 +45,24 @@
         <button class="theme-option" data-theme="slate">Slate</button>
       </div>
     </div>
-      <button class="btn-open" id="btnOpen" title="Open full app (CMD+Shift+L)">Open app →</button>
     </div>
   </header>
 
   <div class="category-pills" id="categoryPills"></div>
 
   <div class="editor-card">
-    <textarea id="noteContent" placeholder="What's on your mind? 💕" autofocus></textarea>
+    <textarea id="noteContent" aria-label="Note" placeholder="What's on your mind? 💕" autofocus></textarea>
   </div>
 
   <div class="footer-row">
     <button class="btn-title" id="btnTitle">+ Add title</button>
-    <input type="text" id="noteTitle" class="title-input" placeholder="Note title..." style="display:none" autocomplete="off">
+    <input type="text" id="noteTitle" class="title-input" aria-label="Note title" placeholder="Note title..." style="display:none" autocomplete="off">
     <span class="save-status" id="saveStatus"></span>
+    <button class="btn-open" id="btnOpen" title="Open full app (CMD+Shift+L)" aria-label="Open full app">Open app →</button>
   </div>
 </div>
 
+<script src="../lib/lovespark-theme.js"></script>
 <script src="../lib/lovespark-footer.js"></script>
 <script src="popup.js" type="module"></script>
 </body>

@@ -23,10 +23,11 @@ header {
   background: linear-gradient(90deg, #FF69B4, #FF1493);
   padding: 16px 28px;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 14px;
   box-shadow: 0 2px 12px rgba(255,20,147,0.3);
 }
+.mascot { width: 40px; height: 40px; flex-shrink: 0; }
 .header-title {
   font-family: 'Press Start 2P', monospace;
   font-size: 11px;
@@ -58,14 +59,6 @@ header {
   font-size: 9px;
   color: var(--pink-deep);
   margin-bottom: 16px;
-}
-.sub-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-mid);
-  margin: 16px 0 8px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 
 .divider { height: 1px; background: var(--border); margin: 14px 0; }
@@ -117,32 +110,6 @@ header {
   color: var(--pink-deep);
 }
 .stat-lbl { font-size: 11px; color: var(--text-mid); margin-top: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
-
-/* ── Domain table ── */
-.domain-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.domain-table th {
-  text-align: left;
-  padding: 6px 10px;
-  background: #fff0f6;
-  color: var(--text-mid);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  border-bottom: 1px solid var(--border);
-}
-.domain-table td {
-  padding: 7px 10px;
-  border-bottom: 1px solid #fff0f6;
-  color: var(--text-dark);
-}
-.domain-table tr:last-child td { border-bottom: none; }
-.domain-table tr:hover td { background: #fff8fb; }
-.domain-table td:last-child { text-align: right; font-weight: 700; color: var(--pink-deep); }
-.empty-row { text-align: center !important; color: var(--text-mid); font-style: italic; padding: 14px !important; }
 
 /* ── Buttons ── */
 .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -205,9 +172,9 @@ footer { text-align: center; font-size: 11px; color: var(--text-mid); padding: 1
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms \!important;
-    animation-iteration-count: 1 \!important;
-    transition-duration: 0.01ms \!important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -221,13 +188,5 @@ body.theme-slate .header-title {
   color: #d4714e;
 }
 
-/* ── Focus indicators (accessibility) ──────────────── */
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-a:focus-visible,
-[role="button"]:focus-visible,
-.toggle-wrap input:focus-visible + .toggle-track {
-  outline: 2px solid var(--ls-focus-ring, var(--ls-pink-accent));
-  outline-offset: 2px;
-}
+/* Keyboard visibility and readable controls. */
+:focus-visible { outline: 3px solid #662348; outline-offset: 3px; }

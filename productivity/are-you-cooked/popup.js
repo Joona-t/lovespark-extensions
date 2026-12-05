@@ -11,49 +11,21 @@ const TIERS = [
 ];
 
 (async () => {
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
+// Theme dropdown: the shared LoveSpark menu button (lib/lovespark-theme.js).
+// Installs from before 2.1 stored a darkMode boolean instead of a theme name.
+{
+  const { theme, darkMode } = await chrome.storage.local.get(['theme', 'darkMode']);
+  if (!theme && darkMode) await chrome.storage.local.set({ theme: 'dark' });
+  LoveSparkTheme.init();
 }
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  const setExpanded = (open) => {
-    menu.classList.toggle('open', open);
-    if (toggle) toggle.setAttribute('aria-expanded', String(open));
-  };
-  if (toggle && menu) {
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      setExpanded(!menu.classList.contains('open'));
-    });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      setExpanded(false);
-    });
-    document.addEventListener('click', () => setExpanded(false));
-  }
-  chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
-    if (!theme && darkMode) theme = 'dark';
-    applyTheme(theme || 'retro');
-  });
-})();
 
   // Tab count
   let tabs;
-  try { tabs = await chrome.tabs.query({ windowType: 'normal' }); } catch { return; }
+  try { tabs = await chrome.tabs.query({ windowType: 'normal' }); } catch (err) {
+    console.warn('[AYC] tab count', err);
+    document.getElementById('verdict').textContent = "couldn't count your tabs right now";
+    return;
+  }
   const count = tabs.length;
 
   document.getElementById('tabCount').textContent = count;
@@ -67,7 +39,7 @@ function applyTheme(t) {
   mascot.className = `mascot panic-${tier.panic}`;
 
   // Stats strip — peak today (Tier 2.1) + mindful saves all-time (Tier 2.2)
-  const today = new Date().toISOString().slice(0, 10);
+  const today = LoveSparkDay.todayKey(); // local day, as the service worker keeps it
   chrome.storage.local.get([
     'worstToday', 'ayc_worstResetDate', 'mindfulHelpTotal',
   ]).then(data => {

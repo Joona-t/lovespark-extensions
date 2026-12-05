@@ -430,3 +430,10 @@ body.theme-slate .header-title {
   color: var(--ls-pink-accent);
   background: var(--ls-glass-light);
 }
+
+/* Pending (cooling-off) friction change, shown under the friction select */
+.friction-pending {
+  display: block;
+  margin: 2px 0 8px;
+}
+.friction-pending[hidden] { display: none; }

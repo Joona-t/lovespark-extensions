@@ -1,17 +1,17 @@
-# LoveSpark Notes 💖
+# Notes & Checklists - LoveSpark 💖
 
 A calm, beautiful notes app for neurodivergent coders. Part of the [LoveSpark Suite](https://github.com/Joona-t).
 
 ## Features
 
-- **Quick Capture Popup** — CMD+Shift+N opens popup, cursor auto-focused, zero clicks to start writing
+- **Quick Capture Popup** — Alt+Shift+N opens popup, cursor auto-focused, zero clicks to start writing
 - **Full App** — Three-pane layout with sidebar, editor, and version history drawer
 - **4 Categories** — Idea, Project, Someday, Daily — with free-form tags
 - **Daily Brain Dump** — CMD+D creates/opens today's daily note with date header
 - **Markdown Preview** — CMD+P toggles live preview (headings, bold, italic, code, lists, blockquotes)
 - **Version History** — Automatic snapshots every 2 minutes, last 20 versions per note, one-click restore
 - **Distraction-Free Mode** — CMD+Shift+F hides everything except title + content
-- **Accessibility Fonts** — DM Mono (default), Atkinson Hyperlegible, OpenDyslexic — bundled locally
+- **Accessibility Fonts** — Atkinson Hyperlegible and OpenDyslexic bundled locally; the default is DM Mono if installed, otherwise the system monospace font
 - **Pin/Favourite** — Pin up to 10 notes to the top of the sidebar
 - **Export/Import** — Export as .md or full JSON backup, import from JSON
 - **Local Storage** — All data stored locally via chrome.storage.local
@@ -45,12 +45,13 @@ A calm, beautiful notes app for neurodivergent coders. Part of the [LoveSpark Su
 | `storage` | chrome.storage.local for all note data |
 | `unlimitedStorage` | Version history can exceed 10MB default |
 | `alarms` | 2-minute version snapshot timer |
+| `contextMenus` | "Save to LoveSpark Notes" on selected text |
 
 ## Font Options
 
-All fonts bundled locally — never loaded from CDN. Applied to note content only (UI stays DM Mono).
+No font is ever loaded from a CDN. Atkinson Hyperlegible and OpenDyslexic are bundled; DM Mono is used only if it is installed on the computer. Applied to note content only.
 
-- **DM Mono** — Standard monospace coding font (default)
+- **DM Mono** — Standard monospace coding font (default; falls back to the system monospace font)
 - **Atkinson Hyperlegible** — High-legibility sans-serif, designed by Braille Institute
 - **OpenDyslexic** — Dyslexia-friendly weighted font
 
@@ -73,7 +74,7 @@ python generate_icons.py
 
 ## Standalone Web App
 
-Open `index.html` in any browser — no extension required. Same full-app UI with localStorage backend.
+Open `index.html` in any browser — no extension required. Same full-app UI with localStorage backend. It is a separate prototype: it is not shipped in the extension package (see `.zipignore`).
 
 ## License
 

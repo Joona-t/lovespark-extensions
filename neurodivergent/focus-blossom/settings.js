@@ -8,6 +8,8 @@ function applyTheme(t) {
   document.body.classList.add('theme-' + t);
   const label = document.getElementById('themeLabel');
   if (label) label.textContent = THEME_NAMES[t] || t;
+  const trigger = document.getElementById('themeToggle');
+  if (trigger) trigger.setAttribute('aria-label', 'Change Theme: ' + (THEME_NAMES[t] || t));
   document.querySelectorAll('.theme-option').forEach(opt => {
     opt.classList.toggle('active', opt.dataset.theme === t);
   });
@@ -48,6 +50,21 @@ const exportBtn = document.getElementById("exportBtn");
 const importBtn = document.getElementById("importBtn");
 const importFile = document.getElementById("importFile");
 const savedToast = document.getElementById("savedToast");
+const frictionPending = document.getElementById("frictionPending");
+
+// A lower friction level is held for a cooling-off time by the service worker; show when.
+function showPending(s) {
+  const p = s.pendingFriction;
+  if (p && p.level) {
+    const at = new Date(p.effectiveAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const levelName = chrome.i18n.getMessage("settingsFriction" + p.level[0].toUpperCase() + p.level.slice(1)) || p.level;
+    frictionPending.textContent = chrome.i18n.getMessage("settingsFrictionPending", [levelName, at]);
+    frictionPending.hidden = false;
+  } else {
+    frictionPending.textContent = "";
+    frictionPending.hidden = true;
+  }
+}
 
 // --- Load settings ---
 
@@ -56,6 +73,7 @@ async function loadSettings() {
   const s = resp.settings;
 
   frictionSelect.value = s.unblockFriction || "high";
+  showPending(s);
 
   if (s.showAffirmations !== false) {
     toggleAffirmations.classList.add("active");
@@ -72,12 +90,16 @@ async function loadSettings() {
 
 async function saveSettings() {
   const settings = {
-    isEnabled: true,
     showAffirmations: toggleAffirmations.classList.contains("active"),
     showNotifications: toggleNotifications.classList.contains("active"),
     unblockFriction: frictionSelect.value,
   };
-  await chrome.runtime.sendMessage({ type: "updateSettings", settings });
+  const resp = await chrome.runtime.sendMessage({ type: "updateSettings", settings });
+  if (resp && resp.settings) {
+    // The select shows the level in force; a lower choice waits (see showPending).
+    frictionSelect.value = resp.settings.unblockFriction;
+    showPending(resp.settings);
+  }
   showToast();
 }
 
@@ -143,7 +165,12 @@ importFile.addEventListener("change", async (e) => {
 
     if (!confirm(chrome.i18n.getMessage("settingsImportConfirm"))) return;
 
-    await chrome.storage.local.set(data);
+    // The service worker validates and merges it (it never lifts a block that is on now).
+    const resp = await chrome.runtime.sendMessage({ type: "importData", data });
+    if (!resp || !resp.ok) {
+      alert(chrome.i18n.getMessage("settingsImportInvalid"));
+      return;
+    }
     showToast();
     loadSettings();
   } catch (err) {
