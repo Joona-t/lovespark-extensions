@@ -1,0 +1,96 @@
+Cursor pack benchmark, 2026-12-05. Headless Chromium 149 (Playwright), M1 Pro (8 cores), load average 2.7 to 8 during the run.
+5 runs, cases interleaved inside each run; x4 = main thread throttled four times. main_cpu = main-thread busy share; all_cpu at x4 is not meaningful (throttling itself burns CPU).
+Command: tools/fleet-test/cursor_perf.py --case none --case store-1.1.41-static=<commit 2099cf6>::retro-pink --case store-1.1.41-animated=<commit 2099cf6>::bubble-boba-emoji --case main-1.1.44-default=<main>::cyworld-dotti-pointer --case main-1.1.44-16frame=<main>::honey-bunny-emoji --runs 5 --throttle 1 --throttle 4
+
+run 0 none                         x1  small: idle   0.0% moving   1.1%  heavy: idle   0.0% moving   2.1%
+run 0 none                         x4  small: idle   0.1% moving   2.7%  heavy: idle   0.0% moving   7.6%
+run 0 store-1.1.41-static          x1  small: idle   0.0% moving   1.2%  heavy: idle   0.0% moving   2.5%
+run 0 store-1.1.41-static          x4  small: idle   0.1% moving   4.2%  heavy: idle   0.0% moving   7.8%
+run 0 store-1.1.41-animated        x1  small: idle   2.1% moving   3.7%  heavy: idle  22.1% moving  25.4%
+run 0 store-1.1.41-animated        x4  small: idle   7.9% moving  15.6%  heavy: idle  95.7% moving  98.4%
+run 0 main-1.1.44-default          x1  small: idle   0.0% moving   1.5%  heavy: idle   0.0% moving   3.9%
+run 0 main-1.1.44-default          x4  small: idle   0.1% moving   6.0%  heavy: idle   0.1% moving  12.5%
+run 0 main-1.1.44-16frame          x1  small: idle   0.0% moving   2.3%  heavy: idle   0.0% moving   3.5%
+run 0 main-1.1.44-16frame          x4  small: idle   0.0% moving   4.6%  heavy: idle   0.0% moving   8.7%
+run 1 none                         x1  small: idle   0.0% moving   1.9%  heavy: idle   0.0% moving   4.1%
+run 1 none                         x4  small: idle   0.0% moving   2.1%  heavy: idle   0.0% moving   2.5%
+run 1 store-1.1.41-static          x1  small: idle   0.1% moving   2.1%  heavy: idle   0.0% moving   3.0%
+run 1 store-1.1.41-static          x4  small: idle   0.0% moving   2.8%  heavy: idle   0.0% moving   6.0%
+run 1 store-1.1.41-animated        x1  small: idle   5.4% moving   6.7%  heavy: idle  36.0% moving  29.3%
+run 1 store-1.1.41-animated        x4  small: idle   5.7% moving  11.0%  heavy: idle  73.8% moving  83.4%
+run 1 main-1.1.44-default          x1  small: idle   0.0% moving   3.1%  heavy: idle   0.0% moving   6.0%
+run 1 main-1.1.44-default          x4  small: idle   0.1% moving   1.7%  heavy: idle   0.0% moving   7.2%
+run 1 main-1.1.44-16frame          x1  small: idle   0.0% moving   2.2%  heavy: idle   0.0% moving   5.6%
+run 1 main-1.1.44-16frame          x4  small: idle   0.0% moving   2.0%  heavy: idle   0.0% moving   8.5%
+run 2 none                         x1  small: idle   0.0% moving   2.4%  heavy: idle   0.0% moving   5.0%
+run 2 none                         x4  small: idle   0.0% moving   1.2%  heavy: idle   0.0% moving   4.8%
+run 2 store-1.1.41-static          x1  small: idle   0.0% moving   2.5%  heavy: idle   0.0% moving   3.2%
+run 2 store-1.1.41-static          x4  small: idle   0.0% moving   2.6%  heavy: idle   0.0% moving   5.7%
+run 2 store-1.1.41-animated        x1  small: idle   6.2% moving   6.8%  heavy: idle  29.7% moving  31.7%
+run 2 store-1.1.41-animated        x4  small: idle   5.0% moving  11.5%  heavy: idle  81.3% moving  89.9%
+run 2 main-1.1.44-default          x1  small: idle   0.0% moving   2.4%  heavy: idle   0.1% moving   4.5%
+run 2 main-1.1.44-default          x4  small: idle   0.0% moving   3.0%  heavy: idle   0.0% moving   6.1%
+run 2 main-1.1.44-16frame          x1  small: idle   0.0% moving   3.1%  heavy: idle   0.0% moving   4.9%
+run 2 main-1.1.44-16frame          x4  small: idle   0.0% moving   4.4%  heavy: idle   0.0% moving   6.6%
+run 3 none                         x1  small: idle   0.0% moving   2.1%  heavy: idle   0.0% moving   4.4%
+run 3 none                         x4  small: idle   0.0% moving   2.2%  heavy: idle   0.0% moving   6.6%
+run 3 store-1.1.41-static          x1  small: idle   0.0% moving   1.8%  heavy: idle   0.0% moving   3.4%
+run 3 store-1.1.41-static          x4  small: idle   0.0% moving   2.6%  heavy: idle   0.0% moving   5.8%
+run 3 store-1.1.41-animated        x1  small: idle   5.7% moving   7.0%  heavy: idle  29.2% moving  28.9%
+run 3 store-1.1.41-animated        x4  small: idle   6.8% moving  11.9%  heavy: idle  76.7% moving  88.9%
+run 3 main-1.1.44-default          x1  small: idle   0.0% moving   2.9%  heavy: idle   0.0% moving   4.0%
+run 3 main-1.1.44-default          x4  small: idle   0.1% moving   3.1%  heavy: idle   0.0% moving   8.1%
+run 3 main-1.1.44-16frame          x1  small: idle   0.1% moving   3.9%  heavy: idle   0.0% moving   4.7%
+run 3 main-1.1.44-16frame          x4  small: idle   0.0% moving   4.6%  heavy: idle   0.0% moving   8.4%
+run 4 none                         x1  small: idle   0.0% moving   1.3%  heavy: idle   0.0% moving   2.6%
+run 4 none                         x4  small: idle   0.0% moving   2.5%  heavy: idle   0.0% moving   7.3%
+run 4 store-1.1.41-static          x1  small: idle   0.0% moving   1.2%  heavy: idle   0.0% moving   4.1%
+run 4 store-1.1.41-static          x4  small: idle   0.0% moving   2.8%  heavy: idle   0.0% moving   6.4%
+run 4 store-1.1.41-animated        x1  small: idle   7.2% moving   9.0%  heavy: idle  32.0% moving  28.0%
+run 4 store-1.1.41-animated        x4  small: idle   6.8% moving  10.1%  heavy: idle  88.5% moving  69.7%
+run 4 main-1.1.44-default          x1  small: idle   0.0% moving   2.8%  heavy: idle   0.0% moving   4.5%
+run 4 main-1.1.44-default          x4  small: idle   0.0% moving   4.1%  heavy: idle   0.0% moving   9.0%
+run 4 main-1.1.44-16frame          x1  small: idle   0.0% moving   2.3%  heavy: idle   0.0% moving   3.1%
+run 4 main-1.1.44-16frame          x4  small: idle   0.0% moving   4.1%  heavy: idle   0.0% moving   8.4%
+
+case                         thr page   phase   main_cpu% (min-max)   style% recalcs  all_cpu%  rss_mb  heap_mb
+main-1.1.44-16frame          x1  small  idle       0.0 (0.0-0.1)         0.0       0      2.1     917    1.68
+main-1.1.44-16frame          x1  small  moving     2.3 (2.2-3.9)         0.2      53     11.6     880    1.75
+main-1.1.44-16frame          x1  heavy  idle       0.0 (0.0-0.0)         0.0       0      1.5     928   15.23
+main-1.1.44-16frame          x1  heavy  moving     4.7 (3.1-5.6)         0.3      53     14.5     900   15.29
+main-1.1.44-default          x1  small  idle       0.0 (0.0-0.0)         0.0       0      2.0    1004    1.67
+main-1.1.44-default          x1  small  moving     2.8 (1.5-3.1)         0.2      53     12.9     891    1.74
+main-1.1.44-default          x1  heavy  idle       0.0 (0.0-0.1)         0.0       0      1.9     923   14.99
+main-1.1.44-default          x1  heavy  moving     4.5 (3.9-6.0)         0.2      53     13.6     868   15.05
+none                         x1  small  idle       0.0 (0.0-0.0)         0.0       0      1.9     764    1.25
+none                         x1  small  moving     1.9 (1.1-2.4)         0.0       0     12.1     770    1.25
+none                         x1  heavy  idle       0.0 (0.0-0.0)         0.0       0      2.1     813    9.52
+none                         x1  heavy  moving     4.1 (2.1-5.0)         0.0       0     13.2     820    9.52
+store-1.1.41-animated        x1  small  idle       5.7 (2.1-7.2)         0.0       0     11.2     893    1.63
+store-1.1.41-animated        x1  small  moving     6.8 (3.7-9.0)         0.0       0     19.4     888    1.63
+store-1.1.41-animated        x1  heavy  idle      29.7 (22.1-36.0)         0.0       0     34.7    1064   14.64
+store-1.1.41-animated        x1  heavy  moving    28.9 (25.4-31.7)         0.0       0     39.0     972   14.64
+store-1.1.41-static          x1  small  idle       0.0 (0.0-0.1)         0.0       0      1.6     874    1.63
+store-1.1.41-static          x1  small  moving     1.8 (1.2-2.5)         0.0       0     10.1     876    1.63
+store-1.1.41-static          x1  heavy  idle       0.0 (0.0-0.0)         0.0       0      1.5     920   14.67
+store-1.1.41-static          x1  heavy  moving     3.2 (2.5-4.1)         0.0       0     10.4     877   14.67
+main-1.1.44-16frame          x4  small  idle       0.0 (0.0-0.0)         0.0       0     79.1     877    1.68
+main-1.1.44-16frame          x4  small  moving     4.4 (2.0-4.6)         0.3      53     86.1     887    1.75
+main-1.1.44-16frame          x4  heavy  idle       0.0 (0.0-0.0)         0.0       0     79.5     984   15.20
+main-1.1.44-16frame          x4  heavy  moving     8.4 (6.6-8.7)         0.5      53     86.4     899   15.26
+main-1.1.44-default          x4  small  idle       0.1 (0.0-0.1)         0.0       0     79.7     877    1.67
+main-1.1.44-default          x4  small  moving     3.1 (1.7-6.0)         0.2      53     84.4     878    1.74
+main-1.1.44-default          x4  heavy  idle       0.0 (0.0-0.1)         0.0       0     79.2     927   14.98
+main-1.1.44-default          x4  heavy  moving     8.1 (6.1-12.5)         0.5      53     86.1     856   15.04
+none                         x4  small  idle       0.0 (0.0-0.1)         0.0       0     79.3     760    1.25
+none                         x4  small  moving     2.2 (1.2-2.7)         0.0       0     83.9     768    1.25
+none                         x4  heavy  idle       0.0 (0.0-0.0)         0.0       0     79.7     858    9.50
+none                         x4  heavy  moving     6.6 (2.5-7.6)         0.0       0     85.6     795    9.50
+store-1.1.41-animated        x4  small  idle       6.8 (5.0-7.9)         0.0       0     83.6     879    1.63
+store-1.1.41-animated        x4  small  moving    11.5 (10.1-15.6)         0.0       0     89.7     881    1.63
+store-1.1.41-animated        x4  heavy  idle      81.3 (73.8-95.7)         0.0       0    102.5    1004   14.73
+store-1.1.41-animated        x4  heavy  moving    88.9 (69.7-98.4)         0.0       0    107.1     980   14.73
+store-1.1.41-static          x4  small  idle       0.0 (0.0-0.1)         0.0       0     79.6     870    1.63
+store-1.1.41-static          x4  small  moving     2.8 (2.6-4.2)         0.0       0     84.3     874    1.63
+store-1.1.41-static          x4  heavy  idle       0.0 (0.0-0.0)         0.0       0     79.5     929   14.65
+store-1.1.41-static          x4  heavy  moving     6.0 (5.7-7.8)         0.0       0     84.5     887   14.65

@@ -1,0 +1,217 @@
+{
+ "_note": "The Chrome Web Store items of the LoveSpark publisher, read from the developer dashboard on 2026-12-05 (two screenshots, 23 rows visible). store_id: 11 come from the 2026-10-02 rename batch's LISTING-UPDATES.csv, the cursor pack's from the public store search page; null = not recorded anywhere yet, read it from the item's dashboard URL. Ids from the CSV are unconfirmed against the dashboard. users = weekly users shown on the dashboard.",
+ "items": [
+  {
+   "store_name": "Aesthetic Pink Retro Cursor Pack by LoveSpark",
+   "store_id": "kjmmkopchfcpchmkmbcpgbojbnnadkfa",
+   "folder": "themes/lovespark-retro-cursor",
+   "store_version": "1.1.41",
+   "users": 1906,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-10-25"
+  },
+  {
+   "store_name": "Pink Ad Blocker — Block Ads & Trackers",
+   "store_id": "aacjjmhjeldmfgdabmfkgmlnibkioimh",
+   "folder": "privacy/lovespark-adblock",
+   "store_version": "1.1.2",
+   "users": 312,
+   "rating": 3,
+   "status": "public",
+   "store_updated": "2026-10-08"
+  },
+  {
+   "store_name": "Anti Brainrot for YouTube — Block Shorts & Feed",
+   "store_id": null,
+   "folder": "neurodivergent/anti-brainrot",
+   "store_version": "1.0.43",
+   "users": 173,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-06-28"
+  },
+  {
+   "store_name": "LoveSpark Retro Pink",
+   "store_id": null,
+   "folder": null,
+   "type": "theme",
+   "store_version": "1.0.0",
+   "users": 86,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-02-18"
+  },
+  {
+   "store_name": "Cookie Banner Blocker - LoveSpark",
+   "store_id": "dddoicehghbncccmejamjjlphjbfdlda",
+   "folder": "privacy/i-dont-want-cookies",
+   "store_version": "1.0.39",
+   "users": 58,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-10-02"
+  },
+  {
+   "store_name": "Pomodoro Timer & Site Blocker - LoveSpark",
+   "store_id": "gailelpmbkgcldfpkmpmekdcjgopaecm",
+   "folder": "neurodivergent/lovespark-focus",
+   "store_version": "1.1.46",
+   "users": 36,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-10-02"
+  },
+  {
+   "store_name": "Cozy - Dyslexia Reader & Accessibility Tools",
+   "store_id": "ajnedhbnnndnnalbpiphlfgdkcihdjai",
+   "folder": "Accessibility/cozy-toolkit",
+   "store_version": "1.1.5",
+   "users": 29,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-10-02"
+  },
+  {
+   "store_name": "Porn Blocker Rewire Brain",
+   "store_id": null,
+   "folder": "privacy/porn-blocker-rewire-brain",
+   "store_version": "2.4.5",
+   "users": 23,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-05-28"
+  },
+  {
+   "store_name": "LoveSpark Reddit Ad Blocker",
+   "store_id": "kadnibmobhkdihdphngppcpmjocpcmjf",
+   "folder": "privacy/lovespark-reddit-promoted-block",
+   "store_version": "1.0.6",
+   "users": 22,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-03-06"
+  },
+  {
+   "store_name": "Flappy Waifu",
+   "store_id": null,
+   "folder": "Games/lovespark-flappy-waifu",
+   "store_version": "1.0.39",
+   "users": 20,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-05-05"
+  },
+  {
+   "store_name": "LoveSpark Notes",
+   "store_id": "cbekmfnggenafmgcmcnmaohdmaacppbm",
+   "folder": "productivity/lovespark-notes",
+   "store_version": "1.0.42",
+   "users": 17,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-06-21"
+  },
+  {
+   "store_name": "Dreamy Garden",
+   "store_id": null,
+   "folder": "Games/dreamy-garden",
+   "store_version": "1.0.0",
+   "users": 17,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-02-22"
+  },
+  {
+   "store_name": "Neurodivergent Reader by LoveSpark",
+   "store_id": "kpcdcldngeedajeedjmanfccpllenbae",
+   "folder": "neurodivergent/neurodivergent-reader",
+   "store_version": "1.0.8",
+   "users": 14,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-03-08"
+  },
+  {
+   "store_name": "Aaron — Public Knowledge Unblocker",
+   "store_id": "bphibjmkmdpndajmcggjbklcpkjgpaka",
+   "folder": "reading/public-knowledge-unblocker",
+   "store_version": "1.0.0",
+   "users": 10,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-02-25"
+  },
+  {
+   "store_name": "Focus Blossom: Site Blocker & Digital Detox",
+   "store_id": "dmpnpbcdmhbamfflgedlgfapmfneghfp",
+   "folder": "neurodivergent/focus-blossom",
+   "store_version": "1.0.43",
+   "users": 9,
+   "rating": 5,
+   "status": "public",
+   "store_updated": "2026-05-08"
+  },
+  {
+   "store_name": "LoveSpark Link Cleaner",
+   "store_id": "gijgmbdgheghjkfjcebfmmbjmajdmfao",
+   "folder": null,
+   "source": "archived repo Joona-t/lovespark-link-cleaner (not in this repo yet)",
+   "store_version": "1.0.0",
+   "users": 9,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-03-04"
+  },
+  {
+   "store_name": "YouTube Sponsor Skip",
+   "store_id": "jgiakbdpcomdmemmodehoobliciojekm",
+   "folder": "productivity/lovespark-sponsor-skip",
+   "store_version": "2.0.36",
+   "users": 5,
+   "rating": 5,
+   "status": "rejected",
+   "store_updated": "2026-10-02"
+  },
+  {
+   "store_name": "LoveSpark Popup Blocker",
+   "store_id": null,
+   "folder": "privacy/lovespark-popup-blocker",
+   "store_version": "1.0.3",
+   "users": 3,
+   "rating": null,
+   "status": "public",
+   "store_updated": "2026-03-05"
+  },
+  {
+   "store_name": "LoveSpark Read Aloud",
+   "store_id": null,
+   "folder": "neurodivergent/lovespark-read-aloud",
+   "store_version": "1.0.30",
+   "users": null,
+   "rating": null,
+   "status": "draft",
+   "store_updated": "2026-06-26"
+  },
+  {
+   "store_name": "Are You Cooked?",
+   "store_id": null,
+   "folder": "productivity/are-you-cooked",
+   "store_version": "2.1.5",
+   "users": null,
+   "rating": null,
+   "status": "draft (two items)",
+   "store_updated": "2026-03-06"
+  },
+  {
+   "store_name": "Pink Anti-Doomscroll",
+   "store_id": null,
+   "folder": "neurodivergent/lovespark-doomscroll",
+   "store_version": "0.1.0",
+   "users": null,
+   "rating": null,
+   "status": "draft",
+   "store_updated": "2026-02-25"
+  }
+ ]
+}

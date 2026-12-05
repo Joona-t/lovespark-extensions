@@ -14,3 +14,6 @@ work/
 .codex/
 CLAUDE.md
 AGENTS.md
+
+# fleet-test output
+tools/fleet-test/out/
