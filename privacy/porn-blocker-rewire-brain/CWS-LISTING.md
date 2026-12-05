@@ -46,7 +46,7 @@ The single purpose of Porn Blocker Rewire Brain is to **block user-specified adu
 
 **declarativeNetRequestWithHostAccess** — Used to apply the user's blocking rules to whatever domains they add to their block list, since blocked sites can be any host the user chooses. It enables the blocking rules to match across the user's custom domains.
 
-**tabs** — Used to open the extension's own welcome page and dashboard in a new tab. It does not read tab addresses or titles.
+**tabs** — Used to open the extension's own welcome page and dashboard in a new tab, and to compare the addresses of open tabs with the block list once, at the moment the list changes or the shield comes on, so a tab already open on a blocked site is sent to the block page too. No address is stored or sent; tab titles are not read.
 
 **alarms** — Used to schedule periodic daily checks that maintain the streak counter (e.g., daily reset/rollover) and keep blocking state accurate without running a constant background process.
 

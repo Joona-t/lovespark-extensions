@@ -545,6 +545,26 @@ async function syncDynamicRules() {
     removeRuleIds: removeIds,
     addRules: newRules
   });
+  await redirectOpenTabs(userDomains, userSubs);
+}
+
+// The network rules act on new page requests. A site that is already open in a tab when
+// it is added to the list, or when the shield comes back on, makes none, so it stayed
+// usable there until a reload (found 2026-12-05). Whenever the rules are synced with the
+// shield on, the open tabs are looked at once and those on a blocked address are sent to
+// the block page. Nothing about the tabs is stored.
+async function redirectOpenTabs(userDomains, userSubs) {
+  try {
+    for (const tab of await chrome.tabs.query({})) {
+      const url = tab.pendingUrl || tab.url || '';
+      if (!/^https?:/i.test(url)) continue;
+      if (isUrlBlocked(url, userDomains, userSubs)) {
+        await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL('blocked.html') }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.warn('[Rewire Brain] could not redirect open tabs:', e);
+  }
 }
 
 // ── URL Checking (for content script fallback) ────────────────────

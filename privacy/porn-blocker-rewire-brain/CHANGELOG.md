@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ---
 
+## [2.4.9] — 2026-12-05
+
+### Fixed
+- A site added to the block list while it was open in a tab stayed usable there until a reload. Whenever the list changes or the shield comes on, open tabs on a blocked site now go to the block page. The addresses are compared in memory and nothing about your tabs is stored (PRIVACY.md).
+
 ## [2.4.8] — 2026-12-05
 
 ### Fixed

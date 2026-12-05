@@ -1,5 +1,13 @@
 # Bugs & Iterations — Rewire Brain
 
+## 2026-12-05: FIX — a block also holds in a tab already open on the site (v2.4.9)
+
+**Problem:** Add a site with Quick Block while it is open in a tab: the tab stayed usable until it was reloaded. The same held for every open tab when the shield came back on after a pause.
+**Root cause:** the network rules (`declarativeNetRequest`, `main_frame`) act on new page requests; a tab already showing the page makes none. Found by sweeping the fleet for the cause fixed in Focus Blossom 1.0.52 the same day.
+**Fix:** `syncDynamicRules()` (run on install, on every list change, when the shield is switched on and when a pause ends) ends, with the shield on, with `redirectOpenTabs()`: the open tabs are looked at once and those whose address `isUrlBlocked()` (the built-in list, your domains, your subreddits) go to `blocked.html`. No new permission (`tabs` and `<all_urls>` were already there). PRIVACY.md and the listing said `tabs` "is not used to read your tabs' addresses"; both now say what this check does and that nothing is stored.
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_games.py porn-open-tab` (tab addresses read from the browser, `chrome.tabs.query`): DEFECT on 2.4.8 (3 s after adding the site, a tab is still on it), OK on 2.4.9 (no tab left on the added site, the tab on other.test left alone); the other nine Porn Blocker probes OK.
+**Files:** `background.js`, `manifest.json` (2.4.8 -> 2.4.9), `CHANGELOG.md`, `PRIVACY.md`, `CWS-LISTING.md`; `tools/fleet-test/probe_games.py`.
+
 ## 2026-12-05: FIX — privacy text made true, export/delete, blocks counted, honest reflection step (v2.4.8)
 
 Store audit of December 2026 (`docs/store-audit-2026-12/findings/porn-blocker-rewire-brain.md`).
