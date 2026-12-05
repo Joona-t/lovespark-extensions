@@ -3,13 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I Don't Want Cookies — Settings</title>
+<title>Cookie Banner Blocker - LoveSpark</title>
 <link rel="stylesheet" href="lib/lovespark-fonts.css">
 <link rel="stylesheet" href="settings.css">
 </head>
 <body>
 
 <header>
+  <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="mascot" width="40" height="40">
   <h1 class="header-title">🍪 I Don't Want Cookies</h1>
   <span class="header-sub">Settings</span>
 </header>
@@ -22,11 +23,11 @@
 
     <div class="row-between">
       <div>
-        <div class="setting-label">Enable banner hiding</div>
-        <div class="setting-desc">Hide all cookie consent banners</div>
+        <div class="setting-label" id="lbl-enabled">Enable banner hiding</div>
+        <div class="setting-desc" id="desc-enabled">Hide all cookie consent banners</div>
       </div>
       <label class="toggle-wrap">
-        <input type="checkbox" id="toggle-enabled" checked>
+        <input type="checkbox" id="toggle-enabled" checked aria-labelledby="lbl-enabled" aria-describedby="desc-enabled">
         <span class="toggle-track"><span class="toggle-thumb"></span></span>
       </label>
     </div>
@@ -35,11 +36,11 @@
 
     <div class="row-between">
       <div>
-        <div class="setting-label">Auto-decline cookies</div>
-        <div class="setting-desc">Automatically clicks "Reject All" when found. Sends your actual preference to sites — off by default.</div>
+        <div class="setting-label" id="lbl-auto-decline">Auto-decline cookies</div>
+        <div class="setting-desc" id="desc-auto-decline">Clicks the banner's own "Reject all" button when one is found. Sends your actual preference to sites — off by default.</div>
       </div>
       <label class="toggle-wrap">
-        <input type="checkbox" id="toggle-auto-decline">
+        <input type="checkbox" id="toggle-auto-decline" aria-labelledby="lbl-auto-decline" aria-describedby="desc-auto-decline">
         <span class="toggle-track"><span class="toggle-thumb"></span></span>
       </label>
     </div>
@@ -58,20 +59,11 @@
         <div class="stat-lbl">All time</div>
       </div>
     </div>
-
-    <h3 class="sub-title">Top sites by banners hidden</h3>
-    <table id="domain-table" class="domain-table">
-      <thead>
-        <tr><th>Domain</th><th>Hidden</th></tr>
-      </thead>
-      <tbody id="domain-tbody">
-        <tr><td colspan="2" class="empty-row">No data yet 🌸</td></tr>
-      </tbody>
-    </table>
+    <p class="setting-desc" style="margin-top:10px">Only these two counts are kept, on this device. No list of the sites you visit is stored.</p>
 
     <div class="btn-row" style="margin-top:14px">
-      <button id="export-csv" class="btn btn-secondary">📥 Export CSV</button>
-      <button id="reset-stats" class="btn btn-danger">🗑️ Reset Stats</button>
+      <button id="export-csv" class="btn btn-secondary" aria-label="Export CSV of the counts">📥 Export CSV</button>
+      <button id="reset-stats" class="btn btn-danger" aria-label="Reset Stats">🗑️ Reset Stats</button>
     </div>
   </section>
 
@@ -81,15 +73,15 @@
     <p class="setting-desc" style="margin-bottom:10px">Banners are <em>not</em> hidden on these domains:</p>
 
     <div class="add-row">
-      <input id="wl-input" type="text" class="text-input" placeholder="example.com" autocomplete="off">
+      <input id="wl-input" type="text" class="text-input" placeholder="example.com" autocomplete="off" aria-label="Site to add to the whitelist">
       <button id="wl-add" class="btn btn-primary">Add</button>
     </div>
 
     <ul id="wl-list" class="wl-list"></ul>
 
     <div class="btn-row" style="margin-top:10px">
-      <button id="wl-import" class="btn btn-secondary">📂 Import</button>
-      <button id="wl-export" class="btn btn-secondary">📤 Export</button>
+      <button id="wl-import" class="btn btn-secondary" aria-label="Import whitelist">📂 Import</button>
+      <button id="wl-export" class="btn btn-secondary" aria-label="Export whitelist">📤 Export</button>
     </div>
     <input id="wl-file" type="file" accept=".txt,.json" style="display:none">
   </section>
@@ -99,11 +91,11 @@
     <h2 class="card-title">🎨 Appearance</h2>
     <div class="row-between">
       <div>
-        <div class="setting-label">Dark mode</div>
-        <div class="setting-desc">Dark theme for popup and settings</div>
+        <div class="setting-label" id="lbl-dark">Dark popup</div>
+        <div class="setting-desc" id="desc-dark">Uses the Dark theme in the popup. The popup's Change Theme menu has all four themes.</div>
       </div>
       <label class="toggle-wrap">
-        <input type="checkbox" id="toggle-dark">
+        <input type="checkbox" id="toggle-dark" aria-labelledby="lbl-dark" aria-describedby="desc-dark">
         <span class="toggle-track"><span class="toggle-thumb"></span></span>
       </label>
     </div>
@@ -121,7 +113,7 @@
 
 </div>
 
-<footer><span>🍪 I Don't Want Cookies v1.0.0 — Part of LoveSpark Suite 💕</span></footer>
+<footer><span>🍪 I Don't Want Cookies <span id="ext-version"></span> — Part of LoveSpark Suite 💕</span></footer>
 
 <script src="settings.js"></script>
 </body>

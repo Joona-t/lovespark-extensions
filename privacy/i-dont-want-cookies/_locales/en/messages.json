@@ -1,8 +1,8 @@
 {
   "extName": {
-    "message": "I Don't Want Cookies"
+    "message": "Cookie Banner Blocker - LoveSpark"
   },
   "extDescription": {
-    "message": "Hides cookie consent banners and GDPR notices automatically. Part of the LoveSpark Suite 💕"
+    "message": "Hide cookie banners and consent overlays while keeping pages scrollable. Settings are stored locally."
   }
 }
