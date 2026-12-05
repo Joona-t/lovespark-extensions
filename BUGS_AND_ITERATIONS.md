@@ -40,3 +40,152 @@ reviews, the Sponsor Skip rejection notice.
 RSI: 1 h 20 min of session (04:36 to 05:55) and 1.57 M agent tokens, six sub-agents not counted -> top loss: two wrong first measurements (benchmark race,
 overlap over-count) each cost a rerun -> fix: both checks now assert what they measure; next automation: the
 weekly loop in plan.md Phase 6.
+
+## 2026-12-05: ITER-003: Fleet upgrade, built by Opus agents and verified by Fable
+
+**Why:** Joona's go-ahead on the plan of ITER-002 ("imlement with opus"). Opus agents build one folder set each;
+Fable checks every claim with its own probe runs, runs the commit gate and makes the commits. Nothing is uploaded
+to any store in this work: no credentials exist and publishing is Joona's decision (plan D1, D2).
+
+**Landed so far (branch `fleet/2026-12-upgrade`), each with its own commit message and folder log:**
+- `tools/ship/` (store API client, release gate, dry run by default; 61 of 61 tests) and `tools/build/`
+  (deterministic package builder; 10 of 10 tests).
+- Shared library: keyboard theme menu, 32 px footer targets, reduced motion, local-day helper
+  (`probe_sharedlib.py` 5 ok on my run).
+- Sources of two live packages, tagged: Pomodoro 1.1.46 (139 of 139 package files identical) and Cozy 1.1.38
+  (115 of 115).
+- Reddit ad blocker 1.0.31, Focus Blossom 1.0.50, Aaron 1.0.28 (`probe_oct_b.py`: 8 DEFECT on the previous code,
+  8 ok on the new, both my runs).
+- The sweep now reports the commit gate per folder; `store-items.json` has approved names from the listing
+  table of 2026-10-02.
+
+**Mistake and fix:** six folders came back from the first wave failing the repo's commit hook (`ls-check`),
+because the agent brief did not name the hook and nothing in the harness ran it. Cost: one follow-up round to
+three agents. Fix: the brief carries the gate; `sweep.py` runs it per folder (commit f839670). A false positive
+in the gate itself (BRAND-GRADIENT on an extension with no HTML page) was fixed in lovespark-a11y-toolkit with a
+test that failed first (0.1.4).
+
+**Not possible without a bypass, so not done:** a byte-identical commit of the live Cookie Banner Blocker 1.0.39
+source. The folder reproduced the package (131 of 131 files) but fails the gate on five rules, and the hook has
+no exception. Its 1.0.40 starts from that code and records the parity in its folder log; until then the only
+copy of the 1.0.39 source is the package of 2026-10-02 outside git.
+
+**Landed later the same day (one commit per extension, each with the coordinator's own before and after run in
+its message):**
+- Dyslexia Reader 1.0.36, Notes 1.0.45 and 1.0.46, Link Cleaner 1.0.8 (new in this repo) and 1.0.9, Sponsor Skip
+  2.0.39, Pink Ad Blocker 1.1.3, Popup Blocker 1.0.4, Cozy 1.1.39, Cookie Banner Blocker 1.0.40, Pomodoro 1.1.47 and
+  1.1.48, Focus Blossom 1.0.51 and 1.0.52, Porn Blocker 2.4.8 and 2.4.9, Flappy Waifu 1.0.42, Dreamy Garden 1.0.32,
+  Are You Cooked 2.1.37, Anti Brainrot 1.0.44, cursor pack 1.1.45. Unified package builder and fuller release gate
+  (`tools/ship` 92 of 92 tests, `tools/build` 15 pass, 1 skipped).
+- Shared library synced to 94 folders (`scripts/sync-shared-lib.sh`, outside this repo, run against this worktree).
+  On the way: a duplicate stylesheet link in `lovespark-gentle-timer/popup.html` blocked the sync's guard (removed);
+  the script would have created nine unused library files in `dopamine-control` (it now skips folders that do not
+  use the library); it rewrote the fleet registry from the worktree (it now leaves the registry alone for another
+  checkout, and the registry was recomputed).
+
+**Mistakes in this work, each with the check that now catches it:**
+1. Gate false positive: MV3-SETTIMEOUT took a Node test file (`tests/background.test.js`) for the service worker and
+   refused Sponsor Skip. Fixed in lovespark-a11y-toolkit 0.1.5 with a test that failed first.
+2. Gate false positive: PERM-MISSING asked Are You Cooked for the `tabs` permission although it reads no tab URL or
+   title. Fixed in 0.1.6 the same way.
+3. Test queue (`tools/fleet-test/locked.py`): a waiting run blocked on one fixed slot, so when a cursor update probe
+   hung (11 minutes, 0.6 s of CPU) six runs queued behind it for up to 13 minutes with two slots empty. Fixed in
+   7b76712: first free slot, and every run is stopped after `LOVESPARK_TEST_TIMEOUT` (45 minutes by default).
+4. The sync made every popup about 26 px taller (three footer links, each now 32 px, stacked). Sixteen popups already
+   over Chrome's 600 px popup limit grew and four crossed it. My before/after comparison of the sync (98 folders, no
+   folder worse, small targets 181 -> 86, gate failures 133 -> 35) did not count popup height, so it said "no folder
+   worse". Found by reading the popup sizes afterwards. Fixed at the source: the shared footer puts its two buttons
+   on one row (177 px -> 137 px; 909babf), `probe_sharedlib.py footer` requires it, and `sweep.py` now counts
+   `tall_popup`.
+5. No sweep had ever checked the Porn Blocker's popup: it closes itself until onboarding is done, the sweep logged
+   one "could not open", and because that 1 was the same before and after, nobody opened it. The popup was 934 px
+   tall with an unnamed field and a 2.05:1 link. `sweep.py` can now set the storage a folder needs first
+   (`PRESET_STORAGE`); a self-closing page in another folder would still show only as one "could not open".
+6. The release gate ran the plain `ls-check`, but the rule before a store submission is `ls-check --strict`
+   (warnings are failures). By hand, 15 of the 20 store folders fail the strict check. The gate now holds a folder
+   with any warning (test failed first). Those 15 folders are therefore not releasable yet; see below.
+7. The audit of ITER-002 never listed the repository's open pull requests. Five were open (numbers 1, 2, 7, 13, 14,
+   from October and November 2026), with fixes for the cursor pack, Focus Blossom, the cookie blocker, Notes, the ad
+   blocker, Link Cleaner and 18 gate-failing folders. Found when listing pull requests before opening this one.
+   Focus Blossom 1.0.52 ports number 13's fix (a block also holds in a tab already open on the site); the same gap
+   was then found by probe in Pomodoro (1.1.48) and the Porn Blocker (2.4.9). Notes 1.0.46 and Link Cleaner 1.0.9
+   port two fixes of number 7. The release gate now holds a folder while an open pull request touches it
+   (`tools/ship`, five tests that failed first; run against this repository it holds Focus Blossom on number 13),
+   and the plan's weekly loop starts by listing open pull requests. The comparison of all five against this branch
+   is in the pull request's description.
+8. Test queue again: `locked.py` searched every argument for "perf", "bench" or "cost" to decide that a run measures
+   and must run alone. A sweep that named the folder `lovespark-hyperfocus-guard` matched, ran alone and held three
+   probe runs behind it for 18 minutes. Only the script's name is looked at now (doctest that fails on the old code).
+9. A probe that could not fail: the first "Back to a cached page" probe for Focus Blossom ran in a browser that
+   Playwright starts with the back/forward cache off, on pages served by request interception. It said OK on the old
+   code and would have said OK on any code. It now runs with the cache on, against a real local server, with a
+   control page that shows the cache is in use. Result: the old code already blocked that case, so the listener
+   written for it (in pull request 13) was not taken.
+
+**Found, not fixed here (each needs its own pass):**
+- Strict gate: 15 of 20 store folders fail `ls-check --strict`, 45 failures in all (A11Y-LIVE in 12 folders,
+  MV3-STORAGE-KEY 10, A11Y-KI004 8, SEC-SENDMSG 5, QUAL-README 5, QUAL-LICENSE 3, QUAL-CHANGELOG-DRIFT 2). Some are
+  likely false positives ("may need aria-live"); each needs a fix or a rule correction with a test before any
+  upload.
+- Contrast, static: the sync's audit lists 606 call sites where white text sits on `--ls-pink-deep` (3.7:1 in Beige,
+  2.03:1 in Slate; 4.5:1 needed). 228 are one rule, the shared footer's Ko-fi button. The audit names a token,
+  `--ls-fill-on-white-text`, that the library does not define.
+- Contrast, measured in the browser (`tools/fleet-test/contrast.py`, new): see the numbers under "Final
+  verification". Header titles in white on the pink gradient and accent-coloured text are the common cases.
+- 15 folders still fail the commit gate for older reasons (57 failures); 14 were left on the old library: `_archive/`
+  `lovespark-fidget-clicker` and `lovespark-quick-save`; `privacy/` `lovespark-referrer-shield`,
+  `lovespark-twitch-adblock`, `lovespark-email-guard`, `lovespark-fingerprint-shield`, `lovespark-metadata-scrubber`;
+  `productivity/` `lovespark-link-saver`, `lovespark-planner`, `lovespark-yt-digest`; `reading/`
+  `lovespark-reading-progress`; `infrastructure/lovespark-bridge`; `neurodivergent/` `lovespark-stim-board`,
+  `lovespark-stretch-reminder`. The fifteenth is `neurodivergent/dopamine-control` (8 failures; it does not use the
+  shared library). Open pull request 2 addresses 13 of the 14 and dopamine-control.
+- Popups taller than Chrome's 600 px limit: 14 folders (document height 604 to 1,251 px). Two are on the store:
+  `neurodivergent/lovespark-doomscroll` (863 px) and `neurodivergent/neurodivergent-reader` (604 px, which also has
+  the store folders' last 14 small targets and 4 unnamed controls).
+- Not ported from the old pull requests: number 2's fixes for the gate-failing folders (among them real bugs:
+  Stretch Reminder has no `notifications` permission, Link Saver and quick-save store an undefined address and
+  title), number 1's PRIVACY.md for 70 folders (its text is no longer true for the cursor pack, cookie blocker, Cozy
+  and Notes), number 7's bundled fonts for the Notes popup.
+- `Games/lovespark-color-match` and `Games/lovespark-word-scramble` do not load in Chromium: the manifest names
+  icons that were never generated. Neither is on a store.
+- The two copies of `ls-check` (the toolkit repo and `scripts/ls-check.py` beside the checkout) are kept in step by
+  hand.
+
+**Run record, Opus agents (tokens as reported by the harness at hand-back):** ship 233,250; sharedlib (with
+tools/build) 220,586; oct-live 188,012; oct-b 326,881; oct-c 348,769; ship2 214,827; cozy 336,376; cookies 263,112;
+adblock 290,734; focus 364,620; games 204,666; cursor 369,184; brainrot 311,550; one page-fetch check 17,644;
+comparison of the five open pull requests 192,051 (read-only; it ran no build and no ls-check, and read 5 of the 71
+privacy texts of number 1). Sum 3,882,262. Every hand-back was checked by the coordinator's own probe run on the previous and the new code before
+its commit; where a sweep was the builder's, the commit message says so.
+
+**Final verification (coordinator's runs, headless Chromium 149, MacBook M1 Pro, 2026-12-05 09:04 to 10:05):**
+- Sweep of all 115 folders, twice (once alone for its timings, once for popup height): 113 load with no manifest
+  error, install warning or runtime error; the two that do not are the unpublished games above. The 20 store folders:
+  0 overlaps, 0 sideways scroll, 0 clipped text, 0 broken images, 0 commit-gate failures, 0 popups over 600 px except
+  the two named above; the only console errors and failed requests are in Notes' prototype page `index.html`, which
+  is not in the package. Fleet totals: 110 small targets, 36 unnamed controls, 5 overlaps, 5 pages with sideways
+  scroll, 14 tall popups, 57 gate failures in 15 folders.
+- Probes on the committed code: cursor pack 16 OK; Focus Blossom 12 OK; Pomodoro 12 OK; Porn Blocker 10 OK; Notes 7 OK;
+  Link Cleaner 12 OK. Each fix of this entry failed its probe on the code before it.
+- Contrast, measured in the browser (`contrast.py`, every page and theme of the 20 store folders): 1,187 texts whose
+  declared colours are below their ratio (4.5:1, or 3:1 large). The count is an upper bound: on a gradient the worst
+  colour stop is used. Largest: Pomodoro 421 (its three accent themes about 90 each), Notes 156, Pink Ad Blocker 90,
+  Flappy Waifu 82. By theme: Beige 320, Retro 302, Dark 33. Most common colours: plum `rgb(158, 77, 110)` (233) and
+  brown `rgb(139, 111, 71)` (166) on pink and beige gradients. This is a baseline; nothing was changed for it.
+- Cursor pack benchmark (`cursor_perf.py`, page of 18,900 nodes and 21 frames, 480 mouse moves in 8 s, 5 alternating
+  runs per case, median and range of the main thread's busy share; the machine's load average was 2 to 4):
+  mouse still: no measurable difference from no extension (0.0 to 0.1% in every case, 1.1.44 and 1.1.45).
+  Mouse moving, normal speed: no extension 4.3% (3.4 to 4.5); 1.1.45 with a static pack 4.7% (4.0 to 4.9), no
+  measurable difference; 1.1.45 with an animated pack 5.6% (5.1 to 5.9), slower by 1.3 points; 1.1.44 animated 5.3%
+  (4.8 to 6.0), no measurable difference from 1.1.45. The animated pack's cost is bound by the frame changes: about
+  6.5 style recalculations a second (0.45% style, 0.26% script; the rest is not attributed). The plan's target for a
+  moving mouse (within 1 point of no extension) is missed by 0.3 for animated packs and met for static ones; the
+  builder's own run had measured +0.9. Page memory: 9.9 MB of script heap with 1.1.45, 15.2 MB with 1.1.44, 9.5 MB
+  without the extension (the script no longer runs in the 20 inner frames). With the CPU slowed four times the
+  measured share went down, not up (2.1% without the extension), so those rows say nothing about a slow machine and
+  are not reported. Headless Chromium draws no cursor; a real Windows machine has not been measured.
+RSI: about 4 h 10 min of session for ITER-003 (05:55 to 10:05) and 3.88 M agent tokens -> top loss: checks that
+could not fail or did not look (a sweep that never opened one popup, a probe in a browser with the cache off, a gate
+that was not strict, an audit that never listed pull requests), each found late by hand -> fix: each now has a check
+that failed first; next automation: `contrast.py` and the popup-height count into the release gate, so a contrast or
+height regression holds a release instead of waiting for a sweep to be read.
