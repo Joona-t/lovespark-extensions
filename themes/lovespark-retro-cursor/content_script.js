@@ -1,42 +1,30 @@
+// Animation for the cursor packs, top frame only.
+//
+// The still cursor is not set here: it is css/<pack>.css, a CSS-only content script
+// the service worker registers for every frame (background.js), so frames carry no
+// JavaScript. This script only adds the frame loop of an animated pack, and only
+// while it can be seen: cursors on, an animated pack, and Animations on (default on,
+// off when the system asks for reduced motion; a stored choice always wins).
 (() => {
-  if (globalThis.__lovesparkCursorScriptLoaded) {
+  if (globalThis.__lovesparkCursorScriptLoaded || window !== window.top) {
     return;
   }
   globalThis.__lovesparkCursorScriptLoaded = true;
 
-  const STYLE_ID = "lovespark-cursors";
-  const STORAGE_KEY_ENABLED = "lovesparkCursorEnabled";
-  const STORAGE_KEY_PACK = "lovesparkCursorPack";
-  const DEFAULT_PACK = "cyworld-dotti-pointer";
-  // Y2K Korean lineup: 9 Emoji packs + 5 Pointer packs = 14 packs
-  const Y2K_NAMES = [
-    "honey-bunny", "cyworld-dotti", "coquette-ribbon", "strawberry-milk",
-    "glossy-pearl", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"
-  ];
-  const POINTER_NAMES = ["cyworld-dotti", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"];
-  const Y2K_PACKS = [...Y2K_NAMES.map((n) => `${n}-emoji`), ...POINTER_NAMES.map((n) => `${n}-pointer`)];
-  const ALLOWED_PACKS = new Set(Y2K_PACKS);
-
-  function sanitizePack(pack) {
-    if (typeof pack === "string" && ALLOWED_PACKS.has(pack)) {
-      return pack;
-    }
-    return DEFAULT_PACK;
-  }
-
-  function cursorURL(pack, fileName) {
-    return chrome.runtime.getURL(`cursors/${pack}/${fileName}`);
-  }
+  const P = globalThis.LOVESPARK_PACKS;
+  const K = P.KEYS;
+  const STYLE_ID = "lovespark-cursor-frames";
 
   // Animated cursors ship as short PNG loops (gen_frames.mjs) instead of SMIL SVGs:
   // Chrome keeps an animated SVG cursor's timeline ticking and re-checks every element
-  // that uses it, ~30% of a core per visible tab even with the mouse still. Here the
-  // page-wide rules show frame 0, and while the mouse moves, tick() puts the next
-  // frame number on the hovered element only, so each step restyles one element.
+  // that uses it, ~30% of a core per visible tab even with the mouse still. The page-wide
+  // rules show frame 0; while the mouse moves, tick() puts the next frame number on the
+  // hovered element only, so each step restyles one element.
   const FRAME_COUNTS = globalThis.LOVESPARK_CURSOR_FRAMES || {};
   const FRAME_MS = 150; // matches gen_frames.mjs STEP
   const IDLE_MS = 400;
   const FRAME_ATTR = "data-lsc-f";
+  // Same lists as gen_css.mjs.
   const POINTER_SEL = 'a, area, button, summary, label[for], [role="button"], [role="link"], input[type="submit"], input[type="button"], .clickable, [onclick], [tabindex]:not([tabindex="-1"])';
   const TEXT_SEL = 'input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
   const WAIT_SEL = '.loading, [aria-busy="true"]';
@@ -44,53 +32,40 @@
   // and an editor may record attribute changes inside it.
   const SKIP_SEL = `${TEXT_SEL}, ${WAIT_SEL}, [contenteditable] *`;
 
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
   function frameCount(pack, kind) {
     return (FRAME_COUNTS[pack] && FRAME_COUNTS[pack][kind]) || 1;
   }
 
-  // Plain 1x url() first for browsers without image-set() in cursor; image-set
-  // adds the 2x frame for sharp cursors on high-DPI screens. Hotspots stay in CSS px.
-  function frameCursor(pack, kind, i, hotspot, fallback) {
-    const one = cursorURL(pack, `frames/${kind}-${i}.png`);
-    const two = cursorURL(pack, `frames/${kind}-${i}@2x.png`);
-    return `cursor: url("${one}") ${hotspot}, ${fallback} !important;
-  cursor: image-set(url("${one}") 1x, url("${two}") 2x) ${hotspot}, ${fallback} !important;`;
+  function isAnimated(pack) {
+    return frameCount(pack, "default") > 1 || frameCount(pack, "pointer") > 1;
   }
 
-  function buildCursorCSS(pack) {
-    // Emoji variants center the icon (16 16); Pointer variants use traditional offsets
+  // The frame rules repeat the attribute three times: specificity (0,3,0) beats every
+  // selector of the still sheet a marked element can match ([tabindex]:not(...) is
+  // (0,2,0)), wherever the browser puts injected sheets in the cascade.
+  function frameCSS(pack) {
     const isEmoji = pack.endsWith("-emoji");
     const defH = isEmoji ? "16 16" : "5 4";
-    const ptrH = isEmoji ? "15 12" : "11 3"; // emoji packs put the mini-hand fingertip at (15.5,12)
-    const txt = cursorURL(pack, "text.svg");
-    let frames = "";
-    // Same specificity as [tabindex]:not(...), and later, so a marked element wins.
+    const ptrH = isEmoji ? "15 12" : "11 3";
+    let css = "";
     for (const [kind, letter, hotspot, fallback] of [["default", "d", defH, "auto"], ["pointer", "p", ptrH, "pointer"]]) {
       for (let i = 0; i < frameCount(pack, kind); i++) {
-        const sel = `[${FRAME_ATTR}="${letter}${i}"][${FRAME_ATTR}]`;
-        frames += `${sel}, ${sel}::before, ${sel}::after {
-  ${frameCursor(pack, kind, i, hotspot, fallback)}
+        const sel = `[${FRAME_ATTR}="${letter}${i}"][${FRAME_ATTR}][${FRAME_ATTR}]`;
+        const one = chrome.runtime.getURL(`cursors/${pack}/frames/${kind}-${i}.png`);
+        const two = chrome.runtime.getURL(`cursors/${pack}/frames/${kind}-${i}@2x.png`);
+        css += `${sel}, ${sel}::before, ${sel}::after {
+  cursor: url("${one}") ${hotspot}, ${fallback} !important;
+  cursor: image-set(url("${one}") 1x, url("${two}") 2x) ${hotspot}, ${fallback} !important;
 }
 `;
       }
     }
-    return `
-html, body, body *, body *::before, body *::after {
-  ${frameCursor(pack, "default", 0, defH, "auto")}
-}
-${POINTER_SEL} {
-  ${frameCursor(pack, "pointer", 0, ptrH, "pointer")}
-}
-${TEXT_SEL} {
-  cursor: url("${txt}") 16 16, text !important;
-}
-${WAIT_SEL} {
-  ${frameCursor(pack, "wait", 0, "16 16", "wait")}
-}
-${frames}`;
+    return css;
   }
 
-  let live = { enabled: false, pack: DEFAULT_PACK };
+  let live = { pack: P.DEFAULT, running: false };
   let hovered = null;
   let marked = null;
   let tickCount = 0;
@@ -104,17 +79,23 @@ ${frames}`;
     }
   }
 
-  function stopAnimation() {
-    clearInterval(timer);
+  function stopTimer() {
+    clearTimeout(timer);
     timer = null;
   }
 
+  // The frame clock is a timeout that books the next frame only while one is due:
+  // the mouse moved in the last IDLE_MS and the tab is visible. It stops by itself
+  // otherwise, so nothing is scheduled in a still or hidden tab. 150 ms per frame, as
+  // the loops were rendered (requestAnimationFrame would wake the page every display
+  // frame, ~9x as often, to change the cursor 6.67 times a second).
   function tick() {
-    if (!live.enabled || performance.now() - lastMove > IDLE_MS) {
+    timer = null;
+    if (performance.now() - lastMove > IDLE_MS || document.visibilityState === "hidden") {
       // The hovered element keeps its last frame until the pointer moves on.
-      stopAnimation();
       return;
     }
+    timer = setTimeout(tick, FRAME_MS);
     if (marked !== hovered) {
       unmark();
     }
@@ -130,67 +111,83 @@ ${frames}`;
     }
   }
 
-  addEventListener("mousemove", (e) => {
-    if (!live.enabled) {
-      return;
-    }
+  function onMove(e) {
     lastMove = performance.now();
     hovered = e.target instanceof Element ? e.target : null;
     if (timer === null) {
-      timer = setInterval(tick, FRAME_MS);
-    }
-  }, { capture: true, passive: true });
-
-  function applyCursorStyle(enabled, pack) {
-    const existing = document.getElementById(STYLE_ID);
-    live = { enabled, pack: sanitizePack(pack) };
-    stopAnimation();
-    unmark();
-
-    if (!enabled) {
-      if (existing) {
-        existing.remove();
-      }
-      return;
-    }
-
-    const style = existing || document.createElement("style");
-    style.id = STYLE_ID;
-    style.textContent = buildCursorCSS(sanitizePack(pack));
-
-    if (!existing) {
-      (document.head || document.documentElement).appendChild(style);
+      timer = setTimeout(tick, FRAME_MS);
     }
   }
 
-  async function loadAndApplyState() {
-    const result = await chrome.storage.local.get([STORAGE_KEY_ENABLED, STORAGE_KEY_PACK]);
-    const enabled = typeof result[STORAGE_KEY_ENABLED] === "boolean" ? result[STORAGE_KEY_ENABLED] : true;
-    const pack = sanitizePack(result[STORAGE_KEY_PACK]);
-    applyCursorStyle(enabled, pack);
+  function readState(s) {
+    const enabled = typeof s[K.enabled] === "boolean" ? s[K.enabled] : true;
+    const animations = typeof s[K.animations] === "boolean" ? s[K.animations] : !reducedMotion.matches;
+    return { enabled, pack: P.sanitize(s[K.pack]), animations };
+  }
+
+  // Animation off = no style element, no listener, no timer.
+  function apply(state) {
+    const run = state.enabled && state.animations && isAnimated(state.pack);
+    stopTimer();
+    unmark();
+    let style = document.getElementById(STYLE_ID);
+    if (!run) {
+      if (style) style.remove();
+      if (live.running) removeEventListener("mousemove", onMove, { capture: true });
+      live = { pack: state.pack, running: false };
+      return;
+    }
+    if (!style) {
+      style = document.createElement("style");
+      style.id = STYLE_ID;
+      (document.head || document.documentElement).appendChild(style);
+    }
+    if (style.dataset.pack !== state.pack) {
+      style.dataset.pack = state.pack;
+      style.textContent = frameCSS(state.pack);
+    }
+    if (!live.running) addEventListener("mousemove", onMove, { capture: true, passive: true });
+    live = { pack: state.pack, running: true };
+  }
+
+  const KEYS = [K.enabled, K.pack, K.animations];
+
+  function reload() {
+    chrome.storage.local.get(KEYS, (s) => {
+      if (chrome.runtime.lastError) return;
+      apply(readState(s));
+    });
+  }
+
+  // If this page loaded while the service worker was changing the registered sheet,
+  // or the registration is missing, the still cursor is wrong: ask for the right one.
+  function checkSheet(state) {
+    const shown = getComputedStyle(document.documentElement).cursor;
+    const ok = state.enabled ? shown.includes(`/cursors/${state.pack}/`) : !shown.includes("/cursors/");
+    if (!ok) {
+      // Callback form: sendMessage returns a promise only from Chrome 99. It throws at
+      // once when this copy was orphaned by an update ("Extension context invalidated").
+      try {
+        chrome.runtime.sendMessage({ type: "lovespark-cursor-resync" }, () => void chrome.runtime.lastError);
+      } catch {
+        // orphaned copy: the new one handles the page
+      }
+    }
   }
 
   chrome.storage.onChanged.addListener((changes, areaName) => {
-    // Settings are written to chrome.storage.local everywhere (popup + background),
-    // so the live-apply listener must react to the "local" area — guarding on "sync"
-    // (a legacy value left over from the storage.local migration) made this dead code
-    // and forced a page refresh before a newly-selected cursor took effect (KI-039).
-    if (areaName !== "local") {
+    if (areaName !== "local" || !KEYS.some((k) => changes[k])) {
       return;
     }
-
-    if (!changes[STORAGE_KEY_ENABLED] && !changes[STORAGE_KEY_PACK]) {
-      return;
-    }
-
-    chrome.storage.local.get([STORAGE_KEY_ENABLED, STORAGE_KEY_PACK], (next) => {
-      const enabled = typeof next[STORAGE_KEY_ENABLED] === "boolean" ? next[STORAGE_KEY_ENABLED] : true;
-      const pack = sanitizePack(next[STORAGE_KEY_PACK]);
-      applyCursorStyle(enabled, pack);
-    });
+    reload();
   });
 
-  // documentElement exists at document_start, so the cursor applies before the
-  // page paints instead of after DOMContentLoaded.
-  void loadAndApplyState();
+  reducedMotion.addEventListener("change", reload);
+
+  chrome.storage.local.get(KEYS, (s) => {
+    if (chrome.runtime.lastError) return;
+    const state = readState(s);
+    apply(state);
+    checkSheet(state);
+  });
 })();

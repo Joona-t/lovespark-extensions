@@ -2,6 +2,18 @@
 
 All notable changes to LoveSpark Retro Cursor Pack.
 
+## [1.1.45] - 2026-12-05
+- The three Classic packs (Retro Pink, Sakura Peach, Starlight Purple) are back, as
+  still cursors, in their own "Classic" group. Retro Pink was the default until 1.1.41:
+  if you had it (or any pack that still exists), your cursor no longer changes on update.
+  17 packs in all.
+- New **Animations** switch. Off shows each cursor's first frame and runs no animation
+  on pages (and stops the moving previews in the popup). It starts off if your system
+  asks for reduced motion; your own choice always wins.
+- Lighter on pages with many iframes: the still cursor is now a CSS-only content script,
+  so frames carry no extension JavaScript (about 0.22 MB of memory saved per frame).
+  Animation runs in each tab's main page only; inside iframes the cursor stays still.
+
 ## [1.1.44] - 2026-11-01
 - Trimmed to 14 packs: all 9 Emoji packs plus the Cyworld Dotti, Bubble Boba, Phone
   Charm, Heart Locket and Cyber Butterfly Pointer packs. Cyworld Dotti (Pointer) is

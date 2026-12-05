@@ -18,8 +18,8 @@
             <h1 id="popupTitle">Pink Retro Cursor Pack</h1>
           </div>
           <div class="theme-dropdown" id="themeDropdown">
-            <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="true" aria-label="Change Theme">
-              <span class="theme-label">Seoul Y2K</span> ▾
+            <button class="theme-dropdown-trigger" id="themeToggle" aria-haspopup="menu" aria-controls="themeMenu" aria-expanded="false" aria-label="Change Theme: Seoul Y2K">
+              <span class="theme-label" id="themeLabel">Seoul Y2K</span> ▾
             </button>
             <div class="theme-dropdown-menu" id="themeMenu">
               <div class="theme-dropdown-header">Change Theme</div>
@@ -30,8 +30,6 @@
               <button class="theme-option" data-theme="bubblegum">Bubblegum</button>
             </div>
           </div>
-          <!-- Polite announcement of theme changes, outside the trigger button -->
-          <span id="themeLabel" class="sr-only" role="status">Theme: Seoul Y2K</span>
         </header>
         <p class="subtitle" id="popupSubtitle">Cute cursors with soft glow and sparkle vibes ✨</p>
 
@@ -57,6 +55,14 @@
             <span class="slider"></span>
           </span>
         </label>
+        <label class="toggle-row toggle-row--sub" for="animToggle">
+          <span id="animText">Animations</span>
+          <span class="toggle-wrap">
+            <input id="animToggle" type="checkbox" checked aria-describedby="animHint" />
+            <span class="slider"></span>
+          </span>
+        </label>
+        <p class="coverage-note anim-hint" id="animHint">Off shows each cursor's first frame, with no animation running on pages. Starts off when your system asks for reduced motion.</p>
         <p class="coverage-note" id="coverageNote" aria-live="polite">Shows on regular websites. Your browser keeps its own cursor on built-in pages (New Tab, settings, the extension store).</p>
 
         <div class="theme-section" id="packGroup" role="group" aria-label="Cursor pack">
@@ -183,11 +189,44 @@
               </button>
             </div>
           </details>
+          <p class="theme-group-label" id="groupClassic">Classic</p>
+          <details class="theme-subgroup" id="subClassic">
+            <summary id="subClassicSummary"><span class="sub-chevron" aria-hidden="true">▸</span> Original (still)</summary>
+            <div class="theme-list" role="radiogroup" aria-labelledby="groupClassic subClassicSummary">
+              <button class="theme-item" data-pack="retro-pink" type="button" role="radio" aria-checked="false">
+                <span class="cursor-chip">
+                  <img src="cursors/retro-pink/cursor_default_32.png" alt="Retro Pink arrow cursor" width="32" height="32">
+                  <img src="cursors/retro-pink/cursor_link_32.png" alt="Retro Pink link hand cursor" width="32" height="32">
+                </span>
+                <span class="theme-name">🌸 Retro Pink</span>
+                <span class="pack-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="theme-item" data-pack="sakura-peach" type="button" role="radio" aria-checked="false">
+                <span class="cursor-chip">
+                  <img src="cursors/sakura-peach/cursor_default_32.png" alt="Sakura Peach arrow cursor" width="32" height="32">
+                  <img src="cursors/sakura-peach/cursor_link_32.png" alt="Sakura Peach link hand cursor" width="32" height="32">
+                </span>
+                <span class="theme-name">🌺 Sakura Peach</span>
+                <span class="pack-check" aria-hidden="true">✓</span>
+              </button>
+              <button class="theme-item" data-pack="starlight-purple" type="button" role="radio" aria-checked="false">
+                <span class="cursor-chip">
+                  <img src="cursors/starlight-purple/cursor_default_32.png" alt="Starlight Purple arrow cursor" width="32" height="32">
+                  <img src="cursors/starlight-purple/cursor_link_32.png" alt="Starlight Purple link hand cursor" width="32" height="32">
+                </span>
+                <span class="theme-name">⭐ Starlight Purple</span>
+                <span class="pack-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </details>
         </div>
       </section>
     </main>
     <script src="lib/browser-polyfill.min.js"></script>
+    <script src="lib/lovespark-theme.js"></script>
     <script src="lib/lovespark-footer.js"></script>
+    <script src="packs.js"></script>
+    <script src="cursor_frames.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
