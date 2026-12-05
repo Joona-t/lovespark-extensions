@@ -1,6 +1,6 @@
-# Privacy Policy — Neurodivergent Reader by LoveSpark
+# Privacy Policy — Dyslexia Reader & Reading Ruler - LoveSpark (formerly Neurodivergent Reader by LoveSpark)
 
-**Effective date:** 2026-06-09 · **Applies to version:** 1.0.31
+**Effective date:** 2026-06-09 (name updated 2026-12-05) · **Applies to version:** 1.0.31 and later
 
 Neurodivergent Reader by LoveSpark helps you read more comfortably — dyslexia-friendly fonts, reading rulers, paragraph focus, and distraction removal — for ADHD and dyslexia. Your privacy is not a feature we bolt on; it is the architecture. **Everything the extension does happens locally, inside your own browser.** Nothing about you ever leaves your device.
 
