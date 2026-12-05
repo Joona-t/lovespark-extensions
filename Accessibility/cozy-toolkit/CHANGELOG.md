@@ -2,6 +2,11 @@
 
 All notable changes to Cozy: ADHD & Dyslexia Accessibility Toolkit.
 
+## [1.1.38] - 2026-10-02 (source brought into git 2026-12-05)
+- Renamed to "Cozy - Dyslexia Reader & Accessibility Tools"
+- Cookie-banner hiding narrowed to named consent containers; never hides html, body or main
+- Pages stay scrollable after a consent banner is hidden (content/consent-scroll.js)
+
 ## [1.1.23] - 2026-04-13
 - Fleet maintenance pass: screenshots, CWS readiness
 

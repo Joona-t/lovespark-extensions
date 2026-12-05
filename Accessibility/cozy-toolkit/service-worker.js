@@ -117,6 +117,7 @@ async function injectContentScripts(tabId) {
         'content/agents/BionicAgent.js',
         'content/agents/FocusAgent.js',
         'content/agents/SensoryAgent.js',
+        'content/consent-scroll.js',
         'content/agents/DistractionAgent.js',
         'content/agents/TTSAgent.js',
         'content/agents/WritingAgent.js',
