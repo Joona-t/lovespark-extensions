@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "2.1.36",
+  "version": "2.1.37",
   "description": "__MSG_extDescription__",
   "minimum_chrome_version": "102",
   "homepage_url": "https://github.com/Joona-t/lovespark-extensions/tree/main/productivity/are-you-cooked",
@@ -32,7 +32,7 @@
       "id": "are-you-cooked@lovespark.suite",
       "data_collection_permissions": {
         "is_exempt": true,
-        "justification": "This extension does not collect, transmit, or store any user data."
+        "justification": "Nothing is collected or transmitted. The extension stores only the theme choice and two counters (peak open tabs today, mindful saves) in local browser storage; they never leave the device."
       }
     }
   },

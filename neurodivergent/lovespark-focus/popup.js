@@ -12,6 +12,8 @@ function applyTheme(t) {
   document.body.classList.add('theme-' + t);
   const label = document.getElementById('themeLabel');
   if (label) label.textContent = THEME_NAMES[t] || t;
+  const trigger = document.getElementById('themeToggle');
+  if (trigger) trigger.setAttribute('aria-label', 'Change Theme: ' + (THEME_NAMES[t] || t));
   document.querySelectorAll('.theme-option').forEach(opt => {
     opt.classList.toggle('active', opt.dataset.theme === t);
   });
@@ -219,22 +221,10 @@ function render() {
 
 // ── Tick ──────────────────────────────────────────────────────────────────────
 
-function sendBadgeUpdate() {
-  if (timerData.timerState !== 'running' || !timerData.endTime) return;
-  const remaining = Math.max(0, Math.ceil((timerData.endTime - Date.now()) / 1000));
-  const mm = Math.floor(remaining / 60);
-  chrome.runtime.sendMessage({
-    action: 'UPDATE_BADGE',
-    text: remaining > 0 ? `${mm}m` : '',
-    sessionType: timerData.sessionType,
-  }).catch(() => {});
-}
-
 function startTick() {
   stopTick();
   tickInterval = setInterval(() => {
     render();
-    sendBadgeUpdate();
   }, 1000);
 }
 
@@ -320,7 +310,6 @@ async function loadState() {
   renderCompletedTasks(timerData.completedTasks || []);
   if (timerData.timerState === 'running') {
     startTick();
-    sendBadgeUpdate();
   }
 }
 

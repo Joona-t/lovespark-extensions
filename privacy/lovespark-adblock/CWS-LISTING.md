@@ -14,57 +14,62 @@ qualified by the "Pink" differentiator, with the second high-volume term "Block 
 extension's actual default-on feature "Trackers" in the tail.)
 
 ### Ranked alternatives (if the above is taken / for A/B testing)
-1. `Ad Blocker: Block Ads, Pop-ups & Trackers` (41) — max keyword density, no differentiator.
-2. `Pink Ad Blocker — Block Ads & Pop-ups` (37) — swaps Trackers for the "pop-up blocker" query.
-3. `Pink Ad Blocker by LoveSpark` (28) — cleanest brand form; leaves keyword headroom unused.
-4. `Ad Blocker — Block Ads, Pop-ups & Trackers` (42) — generic keyword-maximal, no brand.
+(2026-12-05: alternatives that promised pop-up blocking were removed. The extension has no
+pop-up blocking: the converter drops `$popup`/`$popunder` filters and no content script runs
+outside YouTube.)
+1. `Pink Ad Blocker by LoveSpark` (28) — cleanest brand form; leaves keyword headroom unused.
 
 ## Short description (≤132 chars)
 
 ```
-Cute pink ad blocker that blocks ads, pop-ups & trackers. Faster, cleaner browsing — no data collection, always free.
+Cute pink ad blocker that blocks ads & trackers, plus YouTube video ads. Cleaner browsing — no data collection, always free.
 ```
-(117 characters.)
+(124 characters. Same text as `extDescription` in `_locales/*/messages.json`.)
 
 ## Long description (SEO-optimized)
 
 ```
-Pink Ad Blocker is a cute, fast, privacy-first ad blocker that blocks ads, pop-ups, and trackers
+Pink Ad Blocker is a cute, fast, privacy-first ad blocker that blocks ads and trackers
 so the web loads cleaner and quieter — wrapped in a retro-pink design you'll actually enjoy opening.
 
 WHY YOU'LL LOVE IT
-• Broad ad coverage — bundled community rules block common banners, video-ad endpoints, and pop-ups;
+• Broad ad coverage — bundled network rules converted from EasyList and EasyPrivacy block requests to
+  common ad and tracker servers (blocking works on requests; empty ad boxes can remain on some sites);
   a YouTube-specific layer removes video ads from YouTube's player data before they load, hides sponsored placements, and skips any in-player ad that still appears.
 • Stop trackers — third-party trackers are blocked by default for more private browsing.
 • Faster, lighter pages — fewer requests means pages load quicker and use less data.
-• Three intensity tiers — Light (ads only), Medium (ads + trackers, default), Strong (+ annoyances
-  like cookie banners and overlays). Pick how aggressive you want to be.
+• Three intensity tiers — Light (ads only), Medium (ads + trackers, default), Strong (+ network rules
+  from Fanboy's Annoyance List). Pick how aggressive you want to be.
 • Capacity-aware coverage — a guaranteed core is always enabled, with more bundled community rules
   activated automatically when your browser reports room for them.
 • Per-site whitelist — love a site? Allow its ads in one click; everything else stays blocked.
-• Live block counter — see how many ads and trackers you've blocked today and all-time.
-• 4 themes + Sparky — Retro Pink, Dark, Beige, and Slate, with an accessible, OpenDyslexic-friendly
-  design and full keyboard navigation.
+• Live block counter — see how many requests were blocked today and all-time (blocks only;
+  allowed requests are not counted).
+• Bundled lists — the lists in this version were downloaded on 10 September 2026; newer lists
+  arrive with extension updates, never by download.
+• 4 themes + Sparky — Retro Pink, Dark, Beige, and Slate, with an accessible design and full
+  keyboard navigation.
 
 PRIVACY YOU CAN VERIFY
 • 100% local. Request blocking and the YouTube page helper run on your device.
 • Zero data collection. No accounts, no analytics, no tracking, nothing transmitted — ever.
 • No broad all-sites access. The page helper is limited to YouTube and never transmits content.
-• Free and open source (MIT). Read the code: github.com/Joona-t/lovespark-extensions/tree/main/privacy/lovespark-adblock
+• Free and open source. Our code and hand-written rules are MIT; the rules converted from the
+  EasyList lists are CC BY-SA 3.0 (credit: The EasyList authors, easylist.to). Read the code: github.com/Joona-t/lovespark-extensions/tree/main/privacy/lovespark-adblock
 
-Block ads, block pop-ups, block trackers, and reclaim a faster, cleaner, more private web —
+Block ads, block trackers, and reclaim a faster, cleaner, more private web —
 the cute way. Part of the LoveSpark suite of retro-pink tools for focused, neurodivergent-friendly
 browsing.
 ```
 
-**Primary keywords woven in:** ad blocker, block ads, pop-up blocker / block pop-ups,
+**Primary keywords woven in:** ad blocker, block ads, YouTube ad blocker,
 tracker blocker / block trackers, ad block (two words), no ads / ad-free, privacy / privacy-first,
 no data collection, free / open source, faster browsing / cleaner web, anti-tracking,
 lightweight / Manifest V3, pink / cute / aesthetic / retro.
 
 ## Single-purpose justification (CWS §2.B)
 
-> Pink Ad Blocker has one purpose: block unwanted ads, pop-ups, and trackers for a faster, cleaner,
+> Pink Ad Blocker has one purpose: block unwanted ads and trackers for a faster, cleaner,
 > more private browsing experience. Every feature serves that single purpose — network rules block ad
 > and tracker requests, the YouTube scripts remove video and sponsored ads on YouTube,
 > the intensity tiers choose how much to block, the per-site whitelist lets the user exempt chosen

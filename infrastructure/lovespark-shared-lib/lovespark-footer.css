@@ -1,6 +1,12 @@
 /* lovespark-footer.css — Standalone footer styles
    Canonical source: Extensions/infrastructure/lovespark-shared-lib/
-   Works with or without lovespark-base.css loaded (has fallbacks). */
+   Works with or without lovespark-base.css loaded (has fallbacks).
+
+   Touch targets (CLAUDE.md UI rule 1 and 4): every footer link is at least
+   32 px tall and the links sit at least 8 px apart (the column gap), and long
+   labels wrap inside their own pill instead of running into the next link at
+   320 px. Before 2026-12-05 the three links measured 120x18, 147x24 and
+   126x28 px. */
 
 .ls-footer {
   display: flex;
@@ -12,6 +18,36 @@
   border-top: 1px solid var(--ls-glass-border, rgba(255, 255, 255, 0.3));
   text-align: center;
   font-family: var(--ls-font-body, 'DM Mono', monospace);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+/* Ko-fi and bug buttons: side by side where both fit, wrapping (8 px apart)
+   where they do not. Added 2026-12-05: stacked, the 32 px targets made every
+   popup 26 px taller and pushed four past Chrome's 600 px popup limit. */
+.ls-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+/* Shared box for the three links: a 32 px minimum target that grows if the
+   label wraps, never wider than the footer. */
+.ls-suite-btn,
+.ls-kofi-btn,
+.ls-bug-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 32px;
+  max-width: 100%;
+  line-height: 1.3;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .ls-suite-btn {
@@ -19,6 +55,8 @@
   color: var(--ls-text-muted, #9E4D6E);
   text-decoration: none;
   cursor: pointer;
+  padding: 4px 12px;
+  border-radius: 999px;
   transition: opacity 0.2s;
 }
 
@@ -27,14 +65,13 @@
 }
 
 .ls-kofi-btn {
-  display: inline-block;
   font-size: 11px;
   font-family: inherit;
   color: var(--ls-text-white, #fff);
   background: var(--ls-pink-deep, #D63466);
   border: none;
   border-radius: 999px;
-  padding: 5px 14px;
+  padding: 5px 12px;
   text-decoration: none;
   cursor: pointer;
   transition: opacity 0.2s;
@@ -45,14 +82,13 @@
 }
 
 .ls-bug-btn {
-  display: inline-block;
   font-size: 11px;
   font-family: inherit;
   color: var(--ls-text-dark, #5C1A36);
   background: transparent;
   border: 1px solid var(--ls-glass-border, rgba(255, 255, 255, 0.4));
   border-radius: 999px;
-  padding: 4px 12px;
+  padding: 4px 10px;
   text-decoration: none;
   cursor: pointer;
   transition: opacity 0.2s;
@@ -62,10 +98,13 @@
   opacity: 0.85;
 }
 
+/* This file is also loaded on its own (without lovespark-base.css and its
+   global reduced-motion rule), so it switches off its own transitions. */
 @media (prefers-reduced-motion: reduce) {
+  .ls-suite-btn,
   .ls-kofi-btn,
   .ls-bug-btn {
-    transition-duration: 0.01ms !important;
+    transition: none !important;
   }
 }
 

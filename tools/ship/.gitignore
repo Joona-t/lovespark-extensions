@@ -1,0 +1,3 @@
+# Release records, rejected hashes, built packages: local only.
+state/
+__pycache__/

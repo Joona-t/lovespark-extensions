@@ -1,0 +1,43 @@
+// One list of cursor packs for the service worker, the popup, the content script
+// and gen_css.mjs. Loaded as a classic script (importScripts / <script> / manifest).
+(() => {
+  const Y2K_NAMES = [
+    "honey-bunny", "cyworld-dotti", "coquette-ribbon", "strawberry-milk",
+    "glossy-pearl", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"
+  ];
+  const POINTER_NAMES = ["cyworld-dotti", "bubble-boba", "phone-charm", "heart-locket", "cyber-butterfly"];
+  // 9 Emoji + 5 Pointer animated packs (PNG frame loops) + 3 static Classic packs.
+  const Y2K = [...Y2K_NAMES.map((n) => `${n}-emoji`), ...POINTER_NAMES.map((n) => `${n}-pointer`)];
+  // The original static packs; Retro Pink was the default up to v1.1.41, so most
+  // installs have it stored. Removed in v1.1.42, restored in v1.1.45.
+  const CLASSIC = ["retro-pink", "sakura-peach", "starlight-purple"];
+  // Pointer packs removed in v1.1.44 (Joona, 2026-11-01) keep their theme as the Emoji pack.
+  const RETIRED = {
+    "honey-bunny-pointer": "honey-bunny-emoji",
+    "coquette-ribbon-pointer": "coquette-ribbon-emoji",
+    "strawberry-milk-pointer": "strawberry-milk-emoji",
+    "glossy-pearl-pointer": "glossy-pearl-emoji"
+  };
+  const DEFAULT = "cyworld-dotti-pointer"; // for new installs (v1.1.44's choice)
+  const ALL = new Set([...Y2K, ...CLASSIC]);
+
+  function sanitize(pack) {
+    if (typeof pack === "string") {
+      if (ALL.has(pack)) return pack;
+      if (RETIRED[pack]) return RETIRED[pack];
+    }
+    return DEFAULT;
+  }
+
+  globalThis.LOVESPARK_PACKS = {
+    Y2K, CLASSIC, RETIRED, DEFAULT, sanitize,
+    isClassic: (pack) => CLASSIC.includes(pack),
+    cssFile: (pack) => `css/${pack}.css`,
+    OFF_CSS: "css/off.css",
+    KEYS: {
+      enabled: "lovesparkCursorEnabled",
+      pack: "lovesparkCursorPack",
+      animations: "lovesparkCursorAnimations" // boolean once the person chooses; absent = follow the system
+    }
+  };
+})();

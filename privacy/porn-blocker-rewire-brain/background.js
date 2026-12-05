@@ -11,15 +11,15 @@ const DEFAULTS = {
   streakStartDate: null,     // ISO date string of current streak start
   lastActiveDate: null,       // ISO date string of last day shield was active
   installDate: null,
-  bypassLog: [],              // { url, timestamp, reason }
-  reportedSites: [],          // { url, timestamp }
+  bypassLog: [],              // { url: host only, timestamp, reason }, kept 30 days
+  reportedSites: [],          // { url: host only, timestamp }
   userDomains: [],            // user-added domains
   userSubreddits: [],         // user-added subreddit names
   redirectUrl: '',            // custom redirect URL (empty = use blocked.html)
   pauseMinutes: 0,            // 0 = not paused
   pauseUntil: null,           // ISO timestamp when pause expires
   bypassCooldownSec: 30,     // seconds user must wait before bypass
-  blockLog: [],               // last 100 blocks: { url, timestamp }
+  blockLog: [],               // last 100 blocks: { url: host only, timestamp }
   // XP system
   xp: 0,
   totalBlocksEver: 0,
@@ -64,6 +64,10 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   if (!merged.sobrietyStartTime) merged.sobrietyStartTime = now;
 
   await chrome.storage.local.set(merged);
+  // The start-up check (onWorkerStart, below) can run while this handler is
+  // between its read and its write, and the write above would undo it (an
+  // ended pause turned off again). Run it again now that the merge is stored.
+  await onWorkerStart();
   await syncDynamicRules();
   await updateStreak();
 
@@ -149,7 +153,7 @@ async function handleMessage(message, sender) {
       const count = (data.blockedCount || 0) + 1;
       const total = (data.totalBlocksEver || 0) + 1;
       const log = data.blockLog || [];
-      log.push({ url: message.url || 'unknown', timestamp: Date.now() });
+      log.push({ url: hostOf(message.url), timestamp: Date.now() });
       if (log.length > 100) log.shift();
 
       const today = toDateStr(new Date().toISOString());
@@ -184,11 +188,11 @@ async function handleMessage(message, sender) {
 
     case 'LOG_BYPASS': {
       const data = await chrome.storage.local.get(['bypassLog']);
-      const log = data.bypassLog || [];
+      const log = pruneBypassLog(data.bypassLog);
       log.push({
-        url: message.url || 'unknown',
+        url: hostOf(message.url),
         timestamp: Date.now(),
-        reason: message.reason || ''
+        reason: String(message.reason || '').slice(0, 500)
       });
       if (log.length > 200) log.shift();
       await chrome.storage.local.set({ bypassLog: log });
@@ -198,7 +202,12 @@ async function handleMessage(message, sender) {
     case 'REPORT_SITE': {
       const data = await chrome.storage.local.get(['reportedSites']);
       const reports = data.reportedSites || [];
-      reports.push({ url: message.url, timestamp: Date.now() });
+      // A noted site is kept as a host name or "r/<subreddit>", never a page address.
+      const raw = String(message.url || '');
+      const sub = /(^|\/)r\//i.test(raw) ? normalizeSub(raw.replace(/^.*?\br\//i, '')) : null;
+      const site = sub ? 'r/' + sub : normalizeDomain(raw);
+      if (!site) return { reported: false };
+      reports.push({ url: site, timestamp: Date.now() });
       if (reports.length > 500) reports.shift();
       await chrome.storage.local.set({ reportedSites: reports });
       return { reported: true };
@@ -316,19 +325,47 @@ async function handleMessage(message, sender) {
       // Upsert by date — never let multiple saves on the same day produce
       // duplicate entries. dashboard.js uses .find(date) which would otherwise
       // return the OLDEST save instead of the newest.
-      const data = await chrome.storage.local.get(['journalEntries']);
+      const data = await chrome.storage.local.get(['journalEntries', 'xp']);
       const entries = data.journalEntries || [];
-      const date = message.date || toDateStr(new Date().toISOString());
+      // The worker decides the date (local day, see toDateStr). A date sent by a
+      // page is only accepted in YYYY-MM-DD form.
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(message.date || '')
+        ? message.date : toDateStr(new Date().toISOString());
       const newEntry = { date, text: message.text || '', timestamp: Date.now() };
       const idx = entries.findIndex(e => e.date === date);
+      const firstToday = idx === -1;
       if (idx !== -1) {
         entries[idx] = newEntry;
       } else {
         entries.push(newEntry);
       }
       if (entries.length > 365) entries.shift();
-      await chrome.storage.local.set({ journalEntries: entries });
-      return { saved: true, count: entries.length };
+      const updates = { journalEntries: entries };
+      // +15 XP for the first journal entry of a day (the dashboard promised it,
+      // but no handler ever granted it).
+      if (firstToday) updates.xp = (data.xp || 0) + JOURNAL_XP;
+      await chrome.storage.local.set(updates);
+      return { saved: true, count: entries.length, xpAwarded: firstToday ? JOURNAL_XP : 0 };
+    }
+
+    case 'DELETE_ALL_DATA': {
+      // Everything the extension ever stored, gone: journal, reason, logs,
+      // reported sites, personal block lists, stats. Starts again as a new
+      // install, without opening onboarding again.
+      await chrome.storage.local.clear();
+      await chrome.alarms.clear('journalReminder');
+      await chrome.alarms.clear('pauseExpired');
+      const now = new Date().toISOString();
+      await chrome.storage.local.set({
+        ...DEFAULTS,
+        installDate: now,
+        streakStartDate: toDateStr(now),
+        lastActiveDate: toDateStr(now),
+        sobrietyStartTime: now,
+        onboardingComplete: true,
+      });
+      await syncDynamicRules();
+      return { deleted: true };
     }
 
     case 'SET_JOURNAL_REMINDER': {
@@ -485,7 +522,7 @@ async function syncDynamicRules() {
       priority: 1,
       action: { type: 'redirect', redirect: { extensionPath: '/blocked.html' } },
       condition: {
-        urlFilter: `||${domain}`,
+        urlFilter: `||${domain}^`,
         resourceTypes: ['main_frame']
       }
     });
@@ -498,7 +535,7 @@ async function syncDynamicRules() {
       priority: 1,
       action: { type: 'redirect', redirect: { extensionPath: '/blocked.html' } },
       condition: {
-        urlFilter: `||reddit.com/r/${sub}`,
+        urlFilter: `||reddit.com/r/${sub}^`,
         resourceTypes: ['main_frame']
       }
     });
@@ -508,6 +545,26 @@ async function syncDynamicRules() {
     removeRuleIds: removeIds,
     addRules: newRules
   });
+  await redirectOpenTabs(userDomains, userSubs);
+}
+
+// The network rules act on new page requests. A site that is already open in a tab when
+// it is added to the list, or when the shield comes back on, makes none, so it stayed
+// usable there until a reload (found 2026-12-05). Whenever the rules are synced with the
+// shield on, the open tabs are looked at once and those on a blocked address are sent to
+// the block page. Nothing about the tabs is stored.
+async function redirectOpenTabs(userDomains, userSubs) {
+  try {
+    for (const tab of await chrome.tabs.query({})) {
+      const url = tab.pendingUrl || tab.url || '';
+      if (!/^https?:/i.test(url)) continue;
+      if (isUrlBlocked(url, userDomains, userSubs)) {
+        await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL('blocked.html') }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.warn('[Rewire Brain] could not redirect open tabs:', e);
+  }
 }
 
 // ── URL Checking (for content script fallback) ────────────────────
@@ -582,6 +639,58 @@ function isUrlBlocked(url, userDomains = [], userSubs = []) {
 }
 
 // ── Utilities ─────────────────────────────────────────────────────
+const JOURNAL_XP = 15;
+const BYPASS_LOG_DAYS = 30;
+
+// Logs keep only the site's host name (e.g. "example.com"), never the full
+// address of the page, so no record of the specific pages visited is kept.
+function hostOf(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return 'unknown';
+    return u.hostname.replace(/^www\./, '').toLowerCase() || 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
+
+function pruneBypassLog(log) {
+  const cutoff = Date.now() - BYPASS_LOG_DAYS * 86400000;
+  return (log || []).filter(e => (e.timestamp || 0) >= cutoff);
+}
+
+// Every worker start: logs written by 2.4.7 and earlier held full page
+// addresses; reduce them to host names and drop bypass notes past 30 days.
+// A pause that should have ended while the browser was closed (its alarm may
+// not survive a restart) ends now.
+async function onWorkerStart() {
+  const data = await chrome.storage.local.get(['blockLog', 'bypassLog', 'reportedSites', 'enabled', 'pauseUntil']);
+  const toHosts = (arr) => (arr || []).map(e => ({ ...e, url: /^https?:/i.test(e.url || '') ? hostOf(e.url) : (e.url || 'unknown') }));
+  const updates = {};
+  if (data.blockLog) updates.blockLog = toHosts(data.blockLog);
+  if (data.bypassLog) updates.bypassLog = pruneBypassLog(toHosts(data.bypassLog));
+  if (data.reportedSites) updates.reportedSites = toHosts(data.reportedSites);
+  if (data.enabled === false && data.pauseUntil && Date.parse(data.pauseUntil) <= Date.now()) {
+    Object.assign(updates, { enabled: true, pauseMinutes: 0, pauseUntil: null });
+  }
+  if (Object.keys(updates).length) await chrome.storage.local.set(updates);
+  if (updates.enabled) await syncDynamicRules();
+  // A pause still running gets its alarm back if the restart cleared it.
+  if (data.enabled === false && data.pauseUntil && !updates.enabled) {
+    const left = (Date.parse(data.pauseUntil) - Date.now()) / 60000;
+    const existing = await chrome.alarms.get('pauseExpired');
+    if (!existing && left > 0) chrome.alarms.create('pauseExpired', { delayInMinutes: Math.max(left, 0.5) });
+  }
+}
+
+onWorkerStart().catch(err => console.warn('[Rewire Brain] start-up check failed:', err));
+chrome.runtime.onStartup.addListener(() => {
+  onWorkerStart().catch(err => console.warn('[Rewire Brain] start-up check failed:', err));
+  chrome.storage.local.get(['journalReminderTime', 'journalReminderEnabled'], (d) => {
+    if (d.journalReminderTime && d.journalReminderEnabled) scheduleJournalReminder(d.journalReminderTime);
+  });
+});
+
 // IMPORTANT: dates use the user's LOCAL timezone, not UTC.
 // A user in UTC+10 journaling at 22:00 local should see the entry stored
 // under their local date. Mixing UTC dates with local-clock alarms led

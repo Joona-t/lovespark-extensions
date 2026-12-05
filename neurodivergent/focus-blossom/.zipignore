@@ -8,12 +8,13 @@
 cws-shots/
 _cws/
 
+# lovespark-base.css and lovespark-theme.js are NOT listed: popup.html loads both.
+# (Excluding them shipped a popup without its base styles or theme switcher; restored
+# in the 2026-10-02 package, carried into git 2026-12-05.)
 lib/browser-polyfill.min.js
 lib/lovespark-badge.js
-lib/lovespark-base.css
 lib/lovespark-fonts.css
 lib/lovespark-lifecycle.js
 lib/lovespark-popup.js
 lib/lovespark-stats.js
-lib/lovespark-theme.js
 lib/fonts/

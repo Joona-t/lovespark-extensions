@@ -1,44 +1,38 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.0.42",
+  "version": "1.0.46",
   "description": "__MSG_extDescription__",
   "permissions": [
     "storage",
     "unlimitedStorage",
     "alarms",
-    "contextMenus",
-    "identity"
+    "contextMenus"
   ],
-  "oauth2": {
-    "client_id": "YOUR_CLIENT_ID_HERE.apps.googleusercontent.com",
-    "scopes": [
-      "https://www.googleapis.com/auth/drive.appdata"
-    ]
-  },
   "action": {
     "default_popup": "popup/popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
-    }
+    },
+    "default_title": "Notes & Checklists - LoveSpark"
   },
   "options_page": "app/app.html",
   "commands": {
-    "open-popup": {
-      "suggested_key": {
-        "default": "Ctrl+Shift+N",
-        "mac": "Command+Shift+N"
-      },
-      "description": "Open quick capture popup"
-    },
     "open-app": {
       "suggested_key": {
         "default": "Ctrl+Shift+L",
         "mac": "Command+Shift+L"
       },
       "description": "Open full notes app"
+    },
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+N",
+        "mac": "Alt+Shift+N"
+      },
+      "description": "Open quick capture popup"
     }
   },
   "background": {

@@ -2,6 +2,11 @@
 // Single source of truth for timer state. Uses chrome.alarms for reliable timing.
 'use strict';
 
+// LoveSparkDay.todayKey(): the local calendar date (shared lib, lib/lovespark-stats.js)
+// importScripts exists only in a service worker; a background-scripts build (Firefox)
+// must list lib/lovespark-stats.js before background.js instead.
+if (typeof importScripts === 'function') importScripts('lib/lovespark-stats.js');
+
 // ── Default storage values ──────────────────────────────────────────────────
 
 const DEFAULTS = {
@@ -55,8 +60,16 @@ const DEFAULTS = {
   lastChimeTime: null,
 };
 
+// "Today" is the local calendar day, so the daily counters and the streak roll over at
+// local midnight (toISOString() gave the UTC date, which rolls at 02:00 in Helsinki).
 function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+  return LoveSparkDay.todayKey();
+}
+
+function yesterdayStr() {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return LoveSparkDay.todayKey(d);
 }
 
 // ── Storage helpers ─────────────────────────────────────────────────────────
@@ -100,6 +113,10 @@ async function initStorage() {
 
   if (Object.keys(updates).length > 0) await set(updates);
 
+  // 1.1.46 and older kept a 5-second 'stateSave' alarm running during a session. The
+  // running timer needs only its stored endTime, so drop it if an update left it behind.
+  await chrome.alarms.clear('stateSave');
+
   // Recover timer if it was running when service worker was killed
   await recoverTimer(existing);
 
@@ -114,13 +131,12 @@ async function recoverTimer(data) {
     const now = Date.now();
     if (data.endTime <= now) {
       // Session ended while we were asleep — handle it now
-      await handleSessionComplete();
+      await completeSessionOnce();
     } else {
       // Still running — recreate alarms in case they were lost (system sleep)
       const remainingMs = data.endTime - now;
       await chrome.alarms.clear('sessionEnd');
       await chrome.alarms.create('sessionEnd', { delayInMinutes: remainingMs / 60000 });
-      await chrome.alarms.create('stateSave', { periodInMinutes: 5 / 60 });
       await scheduleBadgeAlarm();
     }
   }
@@ -164,8 +180,9 @@ async function startTimer(overrideRemaining) {
 
   const endTime = Date.now() + seconds * 1000;
 
-  // Cancel any existing alarm
+  // Cancel any existing alarm (and a pending auto-start: this start replaces it)
   await chrome.alarms.clear('sessionEnd');
+  await chrome.alarms.clear('autoStart');
 
   // Set alarm for session end (fractional minutes supported)
   const delayMinutes = seconds / 60;
@@ -177,8 +194,8 @@ async function startTimer(overrideRemaining) {
     remainingSeconds: null,
   });
 
-  // Periodic state save for resilience
-  await chrome.alarms.create('stateSave', { periodInMinutes: 5 / 60 });
+  // No periodic save: while running, the state is the stored endTime, and every page
+  // (and the worker after it wakes) computes the remaining time from it.
 
   // Enable site blocking if this is a focus session
   if (data.sessionType === 'focus') {
@@ -197,7 +214,6 @@ async function pauseTimer() {
 
   await chrome.alarms.clear('sessionEnd');
   await chrome.alarms.clear('badgeTick');
-  await chrome.alarms.clear('stateSave');
 
   await set({
     timerState: 'paused',
@@ -217,9 +233,8 @@ async function resumeTimer() {
 async function resetTimer() {
   await chrome.alarms.clear('sessionEnd');
   await chrome.alarms.clear('badgeTick');
-  await chrome.alarms.clear('stateSave');
+  await chrome.alarms.clear('autoStart');
 
-  const data = await get('sessionType');
   // Keep sessionType but go idle
   await set({
     timerState: 'idle',
@@ -234,8 +249,23 @@ async function resetTimer() {
 
 // ── Session completion ──────────────────────────────────────────────────────
 
+// The session-end alarm and the startup recovery can both find an expired session in the
+// same worker; only one of them may count it.
+let completionInFlight = null;
+
+function completeSessionOnce() {
+  if (!completionInFlight) {
+    completionInFlight = handleSessionComplete().finally(() => { completionInFlight = null; });
+  }
+  return completionInFlight;
+}
+
 async function handleSessionComplete() {
   const data = await getAll();
+  if (data.timerState !== 'running') return; // already counted (or reset meanwhile)
+  // The session is over: its alarms go with it (1.1.46 left badgeTick and stateSave running).
+  await chrome.alarms.clear('sessionEnd');
+  await chrome.alarms.clear('badgeTick');
   const today = todayStr();
 
   const wasFocus = data.sessionType === 'focus';
@@ -264,7 +294,7 @@ async function handleSessionComplete() {
 
     // Streak tracking
     const lastSessionDate = data.lastSessionDate;
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const yesterday = yesterdayStr();
     if (lastSessionDate === yesterday) {
       updates.currentStreak = (data.currentStreak || 0) + 1;
     } else if (lastSessionDate === today) {
@@ -308,7 +338,6 @@ async function handleSessionComplete() {
   // Determine next session type
   let nextType;
   if (wasFocus) {
-    const longBreakInterval = data.longBreakInterval || 4;
     nextType = cyclePos === 0 ? 'longBreak' : 'shortBreak';
   } else {
     nextType = 'focus';
@@ -338,8 +367,11 @@ async function handleSessionComplete() {
 
   if ((nextType !== 'focus' && autoStartBreaks) ||
       (nextType === 'focus' && autoStartFocus)) {
-    // Small delay so the notification clears first (alarm-safe for MV3 SW)
-    chrome.alarms.create('autoStart', { delayInMinutes: 1.5 / 60 });
+    // Small delay so the notification clears first. Chrome holds packed extensions to a
+    // 30 s alarm minimum, so in the store build this fires after about 30 s; the handler
+    // checks the timer is still idle on the same session type before starting.
+    await set({ autoStartFor: nextType });
+    await chrome.alarms.create('autoStart', { delayInMinutes: 1.5 / 60 });
   }
 
   await updateBadge();
@@ -378,10 +410,31 @@ function fireNotification(wasFocus, nextType) {
 
 // ── Site blocking (declarativeNetRequest dynamic rules) ─────────────────────
 
-async function enableSiteBlocking(blockedSites, siteBlockingEnabled) {
-  if (!siteBlockingEnabled || !blockedSites || blockedSites.length === 0) return;
+// A blocklist entry is used only if it is a plain host name (letters, digits, hyphens,
+// dots; internationalised names are converted to their ASCII form). One bad entry must
+// not make Chrome reject the whole rule batch, and it must never become a rule that
+// matches every page.
+function cleanDomain(raw) {
+  if (typeof raw !== 'string') return null;
+  let d = raw.trim().toLowerCase().replace(/^[a-z]+:\/\//, '').split(/[/?#]/)[0].replace(/^www\./, '');
+  try { d = new URL('http://' + d).hostname; } catch { return null; }
+  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(d)) return null;
+  return d;
+}
 
-  const rules = blockedSites.map((domain, index) => ({
+async function enableSiteBlocking(blockedSites, siteBlockingEnabled) {
+  const domains = [...new Set((siteBlockingEnabled && Array.isArray(blockedSites) ? blockedSites : [])
+    .map(cleanDomain).filter(Boolean))];
+
+  // Switched off or emptied (also mid-session): lift any rules that are still there.
+  if (domains.length === 0) {
+    await disableSiteBlocking();
+    return;
+  }
+
+  // requestDomains matches the host and its subdomains exactly: blocking x.com also
+  // blocks m.x.com, but no longer x.comcast.net (urlFilter '||x.com' had no end anchor).
+  const rules = domains.map((domain, index) => ({
     id: index + 1,
     priority: 1,
     action: {
@@ -389,7 +442,7 @@ async function enableSiteBlocking(blockedSites, siteBlockingEnabled) {
       redirect: { extensionPath: '/blocked.html' },
     },
     condition: {
-      urlFilter: `||${domain}`,
+      requestDomains: [domain],
       resourceTypes: ['main_frame'],
     },
   }));
@@ -400,6 +453,32 @@ async function enableSiteBlocking(blockedSites, siteBlockingEnabled) {
     removeRuleIds: existing.map(r => r.id),
     addRules: rules,
   });
+  await redirectOpenTabs(domains);
+}
+
+// The rule above acts on new page requests. A blocked site that is already open in a tab
+// when the session starts makes none, so it stayed usable until a reload (found
+// 2026-12-05). The open tabs are looked at once, here, when blocking comes on; host
+// access (<all_urls>) lets the worker read their addresses, and nothing is stored.
+async function redirectOpenTabs(domains) {
+  try {
+    for (const tab of await chrome.tabs.query({})) {
+      let host;
+      try {
+        const u = new URL(tab.pendingUrl || tab.url || '');
+        if (u.protocol !== 'http:' && u.protocol !== 'https:') continue;
+        host = u.hostname;
+      } catch (_) {
+        continue;
+      }
+      // Same matching as requestDomains: the host itself and its subdomains.
+      if (domains.some(d => host === d || host.endsWith('.' + d))) {
+        await chrome.tabs.update(tab.id, { url: chrome.runtime.getURL('blocked.html') }).catch(() => {});
+      }
+    }
+  } catch (e) {
+    console.warn('[LoveSpark Focus] could not redirect open tabs:', e);
+  }
 }
 
 async function disableSiteBlocking() {
@@ -426,20 +505,17 @@ function getDurationSeconds(sessionType, data) {
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === 'sessionEnd') {
-    const data = await get('timerState');
-    if (data.timerState === 'running') {
-      await handleSessionComplete();
-    }
+    await completeSessionOnce();
   } else if (alarm.name === 'badgeTick') {
     await updateBadge();
-  } else if (alarm.name === 'stateSave') {
-    const sdata = await get('timerState', 'endTime');
-    if (sdata.timerState === 'running' && sdata.endTime) {
-      const remaining = Math.max(0, Math.ceil((sdata.endTime - Date.now()) / 1000));
-      await set({ remainingSeconds: remaining });
-    }
   } else if (alarm.name === 'autoStart') {
-    await startTimer();
+    // Only if nothing happened meanwhile: still idle, and still the session type the
+    // completed session queued (a Reset, a manual start or a type switch cancels it).
+    const data = await get('timerState', 'sessionType', 'autoStartFor');
+    await set({ autoStartFor: null });
+    if (data.timerState === 'idle' && data.autoStartFor && data.autoStartFor === data.sessionType) {
+      await startTimer();
+    }
   } else if (alarm.name === 'dailyReset') {
     const today = todayStr();
     const data = await get('lastResetDate');
@@ -453,6 +529,7 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   (async () => {
+    try {
     switch (message.action) {
 
       case 'START': {
@@ -460,8 +537,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (data.timerState === 'paused') {
           await resumeTimer();
         } else {
-          // If idle or running, start fresh for current session type
-          const fullData = await getAll();
+          // If idle or running, start fresh for current session type.
           // If running, reset to start of current session
           if (data.timerState === 'running') await chrome.alarms.clear('sessionEnd');
           await startTimer();
@@ -486,7 +562,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         // Allow switching session type while idle
         const data = await get('timerState');
         if (data.timerState === 'idle') {
-          await set({ sessionType: message.sessionType });
+          await set({ sessionType: message.sessionType, autoStartFor: null });
+          await chrome.alarms.clear('autoStart');
         }
         sendResponse({ ok: true });
         break;
@@ -529,17 +606,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           lastSessionDate: null,
           lastResetDate: today,
         });
-        sendResponse({ ok: true });
-        break;
-      }
-
-      case 'UPDATE_BADGE': {
-        // Popup sends real-time badge updates every second
-        const badgeText = message.text || '';
-        chrome.action.setBadgeText({ text: badgeText });
-        const isBreak = message.sessionType === 'shortBreak' || message.sessionType === 'longBreak';
-        chrome.action.setBadgeBackgroundColor({ color: isBreak ? '#C084FC' : '#FF69B4' });
-        chrome.action.setBadgeTextColor({ color: '#FFFFFF' });
         sendResponse({ ok: true });
         break;
       }
@@ -659,6 +725,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
       default:
         sendResponse({ ok: false, error: 'Unknown action' });
+    }
+    } catch (err) {
+      // Always answer, so the page never waits on a closed channel.
+      console.error('LoveSpark Focus:', message && message.action, err);
+      sendResponse({ ok: false, error: String(err && err.message || err) });
     }
   })();
   return true;

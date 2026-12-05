@@ -10,13 +10,13 @@ Part of the [LoveSpark Suite](https://joona-t.github.io) — free, open-source, 
 - Hide Homepage Feed
 - Hide Sidebar Recommendations
 - Hide End Screen Suggestions
-- Hide Shorts
+- Hide Shorts (shelves, links, the guide entry and the channel tab; a `/shorts/<id>` link opens the same video in the normal player)
 - Hide Mix / Radio Playlists
 
 ### Video Page
 - Hide Comments
 - Hide Description
-- Hide Live Chat
+- Hide Live Chat (independent of Hide Sidebar: with the sidebar hidden and live chat shown, only the chat stays in the column)
 - Hide Merch / Tickets / Offers
 
 ### UI & Controls
@@ -27,7 +27,7 @@ Part of the [LoveSpark Suite](https://joona-t.github.io) — free, open-source, 
 - Hide Playlist Panel
 
 ### Behavior
-- Disable Autoplay
+- Disable Autoplay (switches YouTube's own autoplay toggle off once per watch page; YouTube remembers that choice, so turning the extension off later does not switch autoplay back on)
 
 All settings are toggleable individually via the extension popup.
 
@@ -57,12 +57,12 @@ All settings are toggleable individually via the extension popup.
 
 ## How It Works
 
-Anti Brainrot uses CSS class toggles on `document.body` to show/hide YouTube elements. Settings propagate instantly via `chrome.storage.onChanged` — no page reload needed. YouTube SPA navigation is handled via the native `yt-navigate-finish` event.
+Anti Brainrot uses CSS class toggles on `document.body` to show/hide YouTube elements. Settings propagate instantly via `browser.storage.onChanged` — no page reload needed. YouTube SPA navigation is handled via the native `yt-navigate-finish` event. It runs on `www.youtube.com` and `m.youtube.com` only (not YouTube Studio or YouTube Music).
 
 ## Permissions
 
 - **storage** — Save your toggle preferences locally
-- **youtube.com access** — Inject CSS rules to hide elements (via static content scripts)
+- **www.youtube.com and m.youtube.com access** — Inject CSS rules to hide elements (via static content scripts)
 
 That's it. No `tabs`, no `host_permissions`, no remote connections.
 
@@ -125,5 +125,5 @@ Inspired by the Unhook extension. Built with love as part of the LoveSpark Suite
 
 ---
 
-**Version:** 1.0.9
-**Last Updated:** February 2026
+**Version:** 1.0.44
+**Last Updated:** December 2026

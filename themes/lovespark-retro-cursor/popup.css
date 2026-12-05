@@ -259,6 +259,16 @@ h1 {
   color: var(--ls-text-dark);
 }
 
+/* Second switch (Animations): 8px clear of the Cursors switch above. */
+.toggle-row--sub {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.anim-hint {
+  margin: 4px 0 8px;
+}
+
 .toggle-wrap {
   position: relative;
   width: 52px;

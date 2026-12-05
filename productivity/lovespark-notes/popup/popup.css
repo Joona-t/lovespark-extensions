@@ -133,6 +133,7 @@ body.theme-slate {
   color: var(--ls-text-dark);
   font-family: var(--ls-font-body);
   font-size: 11px;
+  min-height: 32px;
   padding: 5px 10px;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
@@ -174,6 +175,7 @@ body.theme-slate {
 .theme-option {
   display: block;
   width: 100%;
+  min-height: 32px;
   padding: 6px 10px;
   border-radius: var(--ls-radius-sm);
   border: none;
@@ -186,7 +188,8 @@ body.theme-slate {
   transition: background 0.15s;
 }
 
-.theme-option:hover {
+.theme-option:hover,
+.theme-option:focus-visible {
   background: var(--ls-glass);
 }
 
@@ -236,8 +239,10 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 /* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+/* Popup rule: 320 to 360 px wide (was 380: the popup scrolled sideways at 360). */
 body {
-  width: 380px;
+  width: 360px;
+  max-width: 100%;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
@@ -272,6 +277,9 @@ body {
 .love { color: var(--ls-pink-accent); }
 
 .btn-open {
+  min-height: 32px;
+  margin-left: 8px;
+  white-space: nowrap;
   padding: 5px 12px;
   background: transparent;
   border: 1px solid var(--ls-glass-border);
@@ -288,12 +296,14 @@ body {
 /* ── Category Pills ── */
 .category-pills {
   display: flex;
-  gap: 4px;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
 .cat-pill {
   flex: 1;
+  min-width: 0;
+  min-height: 32px;
   padding: 6px 4px;
   border-radius: var(--ls-radius-sm);
   border: 1px solid var(--ls-glass-border);
@@ -345,7 +355,7 @@ body {
   align-items: center;
   justify-content: space-between;
   margin-top: 8px;
-  min-height: 28px;
+  min-height: 32px;
 }
 
 .btn-title {
@@ -355,6 +365,7 @@ body {
   font-family: var(--ls-font-body);
   font-size: 11px;
   cursor: pointer;
+  min-height: 32px;
   padding: 4px 0;
   transition: color 0.15s;
 }
@@ -369,6 +380,8 @@ body {
   color: var(--ls-text-dark);
   font-family: var(--ls-font-body);
   font-size: 12px;
+  min-width: 0;
+  min-height: 32px;
   padding: 4px 0;
   outline: none;
   transition: border-color 0.2s;
@@ -383,7 +396,7 @@ body {
   opacity: 0;
   transition: opacity 0.3s;
   white-space: nowrap;
-  margin-left: 8px;
+  margin-left: auto;
 }
 
 .save-status.show { opacity: 1; }

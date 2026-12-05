@@ -1,5 +1,52 @@
 # Bugs & Iterations
 
+## 2026-12-05: store audit fixes — v1.1.3
+
+Source: `docs/store-audit-2026-12/findings/lovespark-adblock.md`. Three code fixes existed only in the
+1.1.1 store package of 2026-10-02 (built from an older working copy) and never reached the repo's 1.1.2;
+they are ported here. Nothing else from that package was taken (its name, description and LICENSE are older).
+
+- **BUG-015 Block counter counted allowed requests.** Root cause: `onRuleMatchedDebug` and the
+  `getMatchedRules` poll report every matched rule, including the 1,919 `allow` rules in the bundled static
+  rulesets and the whitelist's `allowAllRequests` rules, and both paths counted every record as "blocked".
+  Fix: `isBlockingMatch()` reads each bundled ruleset's block-rule ids once (cached per ruleset) and both
+  paths count only matches of bundled `block` rules (ported from the 1.1.1 package).
+- **BUG-016 Overlapping stats writes lost counts.** Root cause: `writeStats` was an unguarded
+  read-modify-write; two writes that overlapped read the same old value. Fix: writes run through one queue,
+  and each applies the daily reset first so a count just after midnight lands on the new day (ported).
+- **BUG-017 No minimum Chrome version.** The extension ships 41 rulesets and reads
+  `MAX_NUMBER_OF_ENABLED_STATIC_RULESETS`; manifest now declares `minimum_chrome_version: "120"` (ported).
+- **BUG-018 Licence: MIT claimed over CC BY-SA / GPL derived data.** Root cause: the converted
+  `rules-easylist*`, `rules-easyprivacy*`, `rules-fanboy-annoyances*` files are derived from lists The
+  EasyList authors license under GPL-3.0-or-later or CC BY-SA 3.0-or-later (either, at the user's option),
+  while README/listing called the whole package MIT and no notice was reachable from the UI (the package
+  builder never ships `.md`). Fix: `THIRD-PARTY-NOTICES.txt` (credit, licence link, changes made, list date,
+  which files are MIT and which are CC BY-SA 3.0) ships in the package via `package-include.txt` and is
+  linked from a new "Filter lists and licences" card in settings; README, ATTRIBUTION and the listing say
+  the same. Choosing CC BY-SA 3.0 (of the two licences offered) is recorded as Joona's decision to confirm.
+- **BUG-019 Store text promised what the code does not do.** "pop-ups" (the converter drops `$popup`;
+  no content script runs outside YouTube), "cookie banners and overlays" on Strong (Strong adds network
+  rules only; cosmetic filters are not converted), "OpenDyslexic-friendly" (no OpenDyslexic font is
+  bundled). Fix: description in all 55 locales, CWS-LISTING, README, PRIVACY reworded to what the code does;
+  README states the list date (2026-09-10) and that blocking is network-only outside YouTube.
+- **BUG-020 Settings page scrolled sideways at 375 px** (content 378 px; theme button off screen). Root
+  cause: the one-row flex header (mascot, pixel-font title, subtitle, theme menu) could not shrink. Fix: the
+  header wraps, the title may break, and the header padding shrinks under 480 px.
+- **ITER-016 Shared library 75c7ca1.** `lib/lovespark-*` copied from `infrastructure/lovespark-shared-lib`
+  (keyboard theme menu, 32 px footer targets, reduced motion). popup.js and settings.js now call
+  `LoveSparkTheme.init()` instead of two private copies of the theme code; settings.html loads the theme script.
+- Popup: the rotating message no longer changes every 3.5 s under `prefers-reduced-motion`; "since 2025"
+  corrected to 2026 (first release 2026-02-23).
+
+**Verified:** `tools/fleet-test/probe_adblock.py adblock` (headless Chromium, unpacked): 7 checks, all DEFECT on
+the 1.1.2 code from `git archive HEAD`, all OK on 1.1.3 (counter: allow rule easylist#69 + block rule ads#1 ->
+1.1.2 counted 2 on both the debug and the poll path, 1.1.3 counts 1; 20 overlapping writes 1 -> 20; minimum
+Chrome; description; licence link; settings 378 -> 375 px at 375). Sweep: loads, 0 manifest errors, 0 install
+warnings, 0 runtime errors, 0 console errors, small targets 3 -> 0, sideways 1 -> 0. `ls-check` 38 pass, 0 fail.
+The packed-install count path was exercised only as code (pollMatchedRules in an unpacked install); the
+getMatchedRules quota (20 calls / 10 min) was hit by the first version of the probe, so P1-4 is real.
+`npm test` not run (needs `npm install` of devDependencies; fails the same way on 1.1.2).
+
 ## 2026-10-08: CWS compliance pass — v1.1.2
 
 **Problem:** Before uploading v1.1.1 to the Chrome Web Store: `ls-check --strict` failed 3 checks, the repo had

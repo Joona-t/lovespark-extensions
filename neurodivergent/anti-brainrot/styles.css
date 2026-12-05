@@ -1,4 +1,4 @@
-/* Anti Brainrot v1.0.3 — YouTube element hiding rules (hide-by-default) */
+/* Anti Brainrot — YouTube element hiding rules (hide-by-default) */
 
 /* ===== Feed & Recommendations ===== */
 
@@ -9,10 +9,14 @@ body:not(.ab-show-homepage) ytd-browse[page-subtype="home"] ytd-two-column-brows
   display: none !important;
 }
 
-/* Hide Sidebar Recommendations */
+/* Hide Sidebar Recommendations.
+   Live chat sits inside the same column (#secondary-inner > #chat-container), so the
+   whole column is hidden only when live chat is hidden too or the page has no chat;
+   otherwise everything in the column except the chat is hidden. */
+body:not(.ab-show-sidebar):not(.ab-show-livechat) #secondary,
+body:not(.ab-show-sidebar) #secondary:not(:has(ytd-live-chat-frame:not([hidden]))),
+body:not(.ab-show-sidebar) #secondary-inner > :not(#chat-container),
 body:not(.ab-show-sidebar) #related,
-body:not(.ab-show-sidebar) #secondary,
-body:not(.ab-show-sidebar) #secondary-inner,
 body:not(.ab-show-sidebar) ytd-watch-next-secondary-results-renderer {
   display: none !important;
 }
@@ -33,7 +37,19 @@ body:not(.ab-show-shorts) ytd-guide-entry-renderer:has([title="Shorts"]),
 body:not(.ab-show-shorts) ytd-mini-guide-entry-renderer:has([aria-label="Shorts"]),
 body:not(.ab-show-shorts) a[href="/shorts"],
 body:not(.ab-show-shorts) ytd-rich-shelf-renderer[is-shorts],
-body:not(.ab-show-shorts) yt-tab-shape:has([tab-title="Shorts"]) {
+body:not(.ab-show-shorts) yt-tab-shape:has([tab-title="Shorts"]),
+/* Current Shorts surfaces (checked on live YouTube 2026-12-05): shelves of
+   ytm-shorts-lockup-view-model cards in search, Shorts links in any feed card,
+   the guide entry by its link rather than its English label, the channel tab */
+body:not(.ab-show-shorts) grid-shelf-view-model:has(a[href^="/shorts/"]),
+body:not(.ab-show-shorts) ytm-shorts-lockup-view-model-v2,
+body:not(.ab-show-shorts) ytm-shorts-lockup-view-model,
+body:not(.ab-show-shorts) ytd-rich-item-renderer:has(a[href^="/shorts/"]),
+body:not(.ab-show-shorts) ytd-video-renderer:has(a[href^="/shorts/"]),
+body:not(.ab-show-shorts) yt-lockup-view-model:has(a[href^="/shorts/"]),
+body:not(.ab-show-shorts) ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+body:not(.ab-show-shorts) ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+body:not(.ab-show-shorts) yt-tab-shape[tab-title="Shorts"] {
   display: none !important;
 }
 

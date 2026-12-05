@@ -1,10 +1,10 @@
 {
   "extName": {
-    "message": "Cozy: ADHD & Dyslexia Accessibility Toolkit",
+    "message": "Cozy - Dyslexia Reader & Accessibility Tools",
     "description": "Extension name shown in browser"
   },
   "extDescription": {
-    "message": "Free accessibility toolkit — dyslexia fonts, reading ruler, bionic reading, sensory controls, TTS & more. No data collected.",
+    "message": "Customize web pages with dyslexia fonts, a reading ruler, text to speech, color overlays and sensory controls.",
     "description": "Extension description for store listing"
   }
 }

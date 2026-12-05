@@ -53,7 +53,7 @@ Focus Blossom has one purpose: **to help users block distracting websites and st
 
 ## Host-permissions justification
 
-**`<all_urls>`** — Focus Blossom requests broad host access because the user may add **any** website to their personal block list, and the `declarativeNetRequest` blocking rules must be able to match and block a site on whatever domain the user chooses. There is no fixed list of sites we could scope this to in advance — the block list is entirely user-defined.
+**`<all_urls>`** — Focus Blossom requests broad host access because the user may add **any** website to their personal block list, and the `declarativeNetRequest` blocking rules must be able to match and block a site on whatever domain the user chooses. There is no fixed list of sites we could scope this to in advance — the block list is entirely user-defined. Host access also lets the service worker compare the host names of open tabs with the block list once, at the moment a block comes on, so a tab that was already open on a blocked site is sent to the block page too; no address is stored or sent.
 
 This permission is **NOT** used to read page content, inject scripts into pages, monitor browsing history, or collect any data. With `declarativeNetRequest`, rule matching happens inside the browser engine — the extension only supplies the block rules and never receives the URLs of pages the user visits. No browsing information is read, stored, or transmitted.
 

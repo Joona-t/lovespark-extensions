@@ -3,27 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Sponsor Skip</title>
+  <title>Sponsor Skip for YouTube - LoveSpark</title>
   <link rel="stylesheet" href="lib/lovespark-fonts.css">
+  <link rel="stylesheet" href="lib/lovespark-base.css">
   <link rel="stylesheet" href="popup.css">
   <link rel="stylesheet" href="lib/lovespark-footer.css">
 </head>
-<body>
+<body role="dialog" aria-labelledby="popup-title">
   <div class="popup-container">
 
     <header class="popup-header">
       <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="mascot">
-      <span class="header-title">Sponsor Skip</span>
+      <span class="header-title" id="popup-title">Sponsor Skip</span>
       <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle">
-        <span id="themeLabel">Retro Pink</span> ▾
+      <button class="theme-dropdown-trigger" id="themeToggle" type="button" aria-expanded="false" aria-controls="themeMenu">
+        <span id="themeLabel">Retro Pink</span> <span aria-hidden="true">▾</span>
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
         <div class="theme-dropdown-header">Change Theme</div>
-        <button class="theme-option" data-theme="retro">Retro Pink</button>
-        <button class="theme-option" data-theme="dark">Dark</button>
-        <button class="theme-option" data-theme="beige">Beige</button>
-        <button class="theme-option" data-theme="slate">Slate</button>
+        <button type="button" class="theme-option" data-theme="retro">Retro Pink</button>
+        <button type="button" class="theme-option" data-theme="dark">Dark</button>
+        <button type="button" class="theme-option" data-theme="beige">Beige</button>
+        <button type="button" class="theme-option" data-theme="slate">Slate</button>
       </div>
     </div>
     </header>
@@ -31,9 +32,9 @@
     <!-- Stats -->
     <div class="group">
       <button class="group-header" aria-expanded="true" data-group="stats" type="button">
-        <span class="group-icon">📊</span>
+        <span class="group-icon" aria-hidden="true">📊</span>
         <span class="group-name">Stats</span>
-        <span class="group-chevron">▾</span>
+        <span class="group-chevron" aria-hidden="true">▾</span>
       </button>
       <div class="group-body" id="group-stats">
         <div class="stats-card">
@@ -56,9 +57,9 @@
     <!-- This Video -->
     <div class="group">
       <button class="group-header" aria-expanded="true" data-group="video" type="button">
-        <span class="group-icon">📺</span>
+        <span class="group-icon" aria-hidden="true">📺</span>
         <span class="group-name">This Video</span>
-        <span class="group-chevron">▾</span>
+        <span class="group-chevron" aria-hidden="true">▾</span>
       </button>
       <div class="group-body" id="group-video">
         <div class="segment-list" id="segment-list">
@@ -73,20 +74,20 @@
     <!-- Category Modes -->
     <div class="group">
       <button class="group-header" aria-expanded="false" data-group="modes" type="button">
-        <span class="group-icon">⚙️</span>
+        <span class="group-icon" aria-hidden="true">⚙️</span>
         <span class="group-name">Category Modes</span>
-        <span class="group-chevron">▸</span>
+        <span class="group-chevron" aria-hidden="true">▸</span>
       </button>
       <div class="group-body collapsed" id="group-modes">
         <div class="modes-card">
-          <div class="mode-row"><span class="mode-label">💰 Sponsor</span><select class="mode-select" data-cat="sponsor"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">🛍️ Self-Promo</span><select class="mode-select" data-cat="selfpromo"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">👍 Interaction</span><select class="mode-select" data-cat="interaction"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">🎬 Intro</span><select class="mode-select" data-cat="intro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">🎞️ Outro</span><select class="mode-select" data-cat="outro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">⏭️ Preview</span><select class="mode-select" data-cat="preview"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">🎵 Non-Music</span><select class="mode-select" data-cat="music_offtopic"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-          <div class="mode-row"><span class="mode-label">💬 Filler</span><select class="mode-select" data-cat="filler"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-sponsor"><span aria-hidden="true">💰</span> Sponsor</span><select class="mode-select" data-cat="sponsor" aria-labelledby="mode-label-sponsor"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-selfpromo"><span aria-hidden="true">🛍️</span> Self-Promo</span><select class="mode-select" data-cat="selfpromo" aria-labelledby="mode-label-selfpromo"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-interaction"><span aria-hidden="true">👍</span> Interaction</span><select class="mode-select" data-cat="interaction" aria-labelledby="mode-label-interaction"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-intro"><span aria-hidden="true">🎬</span> Intro</span><select class="mode-select" data-cat="intro" aria-labelledby="mode-label-intro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-outro"><span aria-hidden="true">🎞️</span> Outro</span><select class="mode-select" data-cat="outro" aria-labelledby="mode-label-outro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-preview"><span aria-hidden="true">⏭️</span> Preview</span><select class="mode-select" data-cat="preview" aria-labelledby="mode-label-preview"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-music_offtopic"><span aria-hidden="true">🎵</span> Non-Music</span><select class="mode-select" data-cat="music_offtopic" aria-labelledby="mode-label-music_offtopic"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+          <div class="mode-row"><span class="mode-label" id="mode-label-filler"><span aria-hidden="true">💬</span> Filler</span><select class="mode-select" data-cat="filler" aria-labelledby="mode-label-filler"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
         </div>
       </div>
     </div>
@@ -110,7 +111,8 @@
   </div>
   <script src="lib/browser-polyfill.min.js"></script>
   <script src="core.js"></script>
+  <script src="lib/lovespark-theme.js"></script>
   <script src="lib/lovespark-footer.js"></script>
-<script src="popup.js"></script>
+  <script src="popup.js"></script>
 </body>
 </html>

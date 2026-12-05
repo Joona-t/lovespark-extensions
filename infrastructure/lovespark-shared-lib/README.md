@@ -1,7 +1,7 @@
 # LoveSpark Shared Lib
 
 The canonical source of truth for every visual/behavioral primitive shared across the
-LoveSpark extension fleet: theme system, mascot footer, popup animation helpers, stats
+LoveSpark extension fleet: theme system, footer, popup animation helpers, stats
 tracking, and the CSS design tokens that give every extension the same "bubblegum glass-sticker"
 look. **Every extension's `lib/` directory is a byte-identical copy of a subset of the files
 in this repo.**
@@ -40,13 +40,14 @@ full account and the fix (KI-037).
 | `lovespark-tokens.css` | **The actual color/spacing design tokens** (`--ls-*` CSS custom properties) for all 4 themes (bubblegum/retro, dark, beige, slate). This is what `audit-contrast.py` parses for live WCAG contrast checking — not `lovespark-base.css`. |
 | `lovespark-base.css` | Component/utility CSS (glass cards, buttons, theme dropdown, focus rings) built on top of the tokens above. |
 | `lovespark-fonts.css` | `@font-face` declarations for the bundled webfonts in `fonts/`. |
-| `lovespark-theme.js` | Theme dropdown UI + `LoveSparkTheme.init()` — reads/writes `chrome.storage.local` theme preference, applies `body.theme-*` classes. |
-| `lovespark-footer.js` / `lovespark-footer.css` | Shared footer: LoveSpark Suite link, Ko-fi button, "Report a Bug" link. |
-| `lovespark-popup.js` | Popup interaction helpers: `animateCount()`, `pop()`, `rotateMessages()`. |
-| `lovespark-stats.js` | `todayStr()`, `checkDailyReset()`, debounced stat accumulator. |
+| `lovespark-theme.js` | Theme dropdown UI + `LoveSparkTheme.init()` — reads/writes `chrome.storage.local` theme preference, applies `body.theme-*` classes. Since 2026-12-05 `init()` makes the dropdown a WAI-ARIA menu button (see below). |
+| `lovespark-footer.js` / `lovespark-footer.css` | Shared footer: LoveSpark Suite link, Ko-fi button, "Report a Bug" link. Every link is a 32 px minimum target, 8 px apart, and wraps at 320 px. Works without `lovespark-base.css`. |
+| `lovespark-popup.js` | Popup interaction helpers: `animateCount()` (shows the final number at once under reduced motion), `pop()`, `rotateMessages()`. |
+| `lovespark-stats.js` | `LoveSparkStats`: `todayStr()` (UTC date), `checkDailyReset()`, debounced stat accumulator. `LoveSparkDay`: `todayKey()` and `isNewLocalDay()` for the local calendar day (see below). |
 | `lovespark-badge.js` | Extension badge text/color management. |
 | `lovespark-lifecycle.js` | `initDefaults()`, `setupMessageHandler()` — install/update lifecycle boilerplate. |
-| `fonts/` | Bundled `.woff2` webfonts (Atkinson Hyperlegible, DM Mono, Press Start 2P) referenced by `lovespark-fonts.css`. Never fetched from a CDN — CLAUDE.md rule requires all fonts bundled locally. |
+| `fonts/` | Bundled `.woff2` webfonts (Atkinson Hyperlegible, Comfortaa, DM Mono, Lexend, Lora, Orbitron, Playfair Display, Press Start 2P, Rajdhani) referenced by `lovespark-fonts.css`. Never fetched from a CDN — CLAUDE.md rule requires all fonts bundled locally. |
+| `demo/` | Demo pages for the headless probes (`tools/fleet-test/probe_sharedlib.py`): a popup using the theme menu and footer, and a page that loads only the footer CSS. Never synced into an extension. |
 
 Not every extension uses every file — trim unused files deliberately and document the trim in
 that extension's own `BUGS_AND_ITERATIONS.md` (several extensions already do this; see
@@ -79,6 +80,65 @@ ls-check <extension-path> --only brand
 
 `LOVESPARK_SHARED_LIB` env var overrides where `ls-check`/`audit-contrast.py` look for this
 repo, for anyone running the toolkit from a non-standard checkout location.
+
+## Theme menu (`LoveSparkTheme.init()`)
+
+The markup stays as it always was (`#themeToggle` button, `#themeMenu` with a
+`.theme-dropdown-header` reading "Change Theme" and `.theme-option` buttons carrying
+`data-theme`). `init()` adds the rest, so no popup has to change its HTML:
+
+- the trigger gets `aria-haspopup="menu"`, `aria-controls`, and `aria-expanded`, which
+  follows every open and close; its accessible name is "Change Theme: <current theme>";
+- the menu gets `role="menu"`, each option `role="menuitemradio"` with `aria-checked`;
+- Enter or Space on the trigger opens the menu and focuses the current theme; ArrowDown
+  opens it too (ArrowUp: last theme); ArrowUp/ArrowDown/Home/End move; Enter or Space
+  selects; Escape closes and returns focus to the trigger; Tab or a click outside closes;
+- the menu opens downward (`top: calc(100% + 4px)`) at `z-index: 100`. It is a dropdown:
+  the trigger never cycles themes.
+
+Popups that wire their own theme menu instead of calling `init()` do not get this.
+
+## Local day (`LoveSparkDay`, in `lovespark-stats.js`)
+
+`new Date().toISOString().slice(0, 10)` (and `LoveSparkStats.todayStr()`) is the UTC
+date, so a "today" counter built on it resets at UTC midnight: 02:00 in Finnish winter,
+03:00 in summer. For anything a person reads as "today", use the local day:
+
+```js
+// service worker: importScripts('lib/lovespark-stats.js');  popup: <script src="lib/lovespark-stats.js">
+const today = LoveSparkDay.todayKey();               // '2026-12-06', local calendar date
+if (LoveSparkDay.isNewLocalDay(data.lastResetDate)) { // stored key is another day (or missing)
+  await chrome.storage.local.set({ blockedToday: 0, lastResetDate: today });
+}
+```
+
+It lives in `lovespark-stats.js` because that file is already loaded where day counters
+are kept: by service workers through `importScripts` and by popups through a `<script>`
+tag (113 extensions ship it), so no extension needs a new file. `todayStr()` and
+`checkDailyReset()` are unchanged (still UTC) so stored keys written by them keep
+working; an extension moves over by switching its own reset code to `LoveSparkDay`,
+which on the first local day after the switch resets the counter once.
+
+## Mascot
+
+This library does not ship or reference a mascot image; each extension carries its own
+`mascot.png` (brand rule: alt text "Sparky — LoveSpark mascot"). The
+`demo/mascot-demo.png` file is a 96x64 copy used only by the demo pages.
+
+## Reduced motion
+
+Every transition and animation defined here is switched off under
+`prefers-reduced-motion: reduce`: `lovespark-base.css` has a global rule, and
+`lovespark-footer.css` switches off its own transitions because some popups load it
+without `lovespark-base.css`.
+
+## Checking it
+
+```bash
+cd tools/fleet-test
+python locked.py probe_sharedlib.py             # this library
+python locked.py probe_sharedlib.py --use DIR   # another copy, e.g. from git archive HEAD
+```
 
 ## License
 

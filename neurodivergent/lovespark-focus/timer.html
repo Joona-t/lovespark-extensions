@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LoveSpark Focus</title>
+  <title>Pomodoro Timer &amp; Site Blocker - LoveSpark</title>
   <link rel="stylesheet" href="lib/lovespark-fonts.css">
   <link rel="stylesheet" href="timer.css">
 </head>
@@ -12,7 +12,7 @@
   <!-- Header -->
   <header class="header">
     <div class="header-left">
-      <img src="mascot.png" alt="Sparky" class="sparky" id="sparky">
+      <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="sparky" id="sparky">
       <div class="title-block">
         <span class="title">LoveSpark</span>
         <span class="subtitle">Focus</span>
@@ -20,7 +20,7 @@
     </div>
     <div class="header-right">
       <div class="theme-dropdown" id="themeDropdown">
-        <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="menu">
+        <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="menu" aria-label="Change Theme: Retro Pink">
           <span id="themeLabel">Retro Pink</span> &#9662;
         </button>
         <div class="theme-dropdown-menu" id="themeMenu">
@@ -34,7 +34,6 @@
           <button class="theme-option" data-theme="warmBrown">Espresso</button>
         </div>
       </div>
-      <button class="settings-btn" id="settings-btn" title="Settings">&#9881;&#65039;</button>
     </div>
   </header>
 
@@ -132,6 +131,11 @@
           <div class="stat-label">Streak</div>
         </div>
       </div>
+    </div>
+
+    <!-- Settings: a row of its own, never beside the theme menu -->
+    <div class="tool-row">
+      <button class="tool-btn" id="settings-btn" title="Settings"><span aria-hidden="true">&#9881;&#65039;</span> Settings</button>
     </div>
 
   </div>

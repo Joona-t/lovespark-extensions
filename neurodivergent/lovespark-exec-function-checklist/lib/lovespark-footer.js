@@ -10,12 +10,16 @@ const LoveSparkFooter = (() => {
       '<a href="https://lovespark.love/" target="_blank" rel="noopener noreferrer" class="ls-suite-btn">' +
         'LoveSpark Suite \u{1F495}' +
       '</a>' +
-      '<a href="https://ko-fi.com/joonat" target="_blank" rel="noopener noreferrer" class="ls-kofi-btn">' +
-        '\u2615 Support on Ko-fi' +
-      '</a>' +
-      '<a href="mailto:joona@lovespark.love?subject=Bug Report" class="ls-bug-btn">' +
-        '\u{1F41E} Report a Bug' +
-      '</a>' +
+      // The two buttons share a row where they fit (wrapping at narrow widths),
+      // so the footer is one row shorter in every popup.
+      '<div class="ls-footer-actions">' +
+        '<a href="https://ko-fi.com/joonat" target="_blank" rel="noopener noreferrer" class="ls-kofi-btn">' +
+          '\u2615 Support on Ko-fi' +
+        '</a>' +
+        '<a href="mailto:joona@lovespark.love?subject=Bug Report" class="ls-bug-btn">' +
+          '\u{1F41E} Report a Bug' +
+        '</a>' +
+      '</div>' +
       '<span class="ls-footer-credit">LoveSpark by Joona Tyrninoksa \u00B7 Crafted with intention \u{1F495}</span>' +
     '</footer>';
   }

@@ -3,18 +3,30 @@
 (async () => {
   const params = new URLSearchParams(window.location.search);
   const domain = params.get("domain");
-  if (!domain) return;
+  const loading = document.getElementById("loadingState");
+  // Nothing to show (no domain, the garden was removed, or the worker did not answer):
+  // say so instead of leaving "Growing..." up for ever.
+  function showGone() {
+    loading.textContent = chrome.i18n.getMessage("blockedNoGarden") || "This site is not blocked.";
+  }
+  if (!domain) { showGone(); return; }
 
   const stageEmojis = ["\ud83c\udf31", "\ud83c\udf3f", "\ud83c\udf37", "\ud83c\udf38", "\ud83c\udf3a"];
 
   // Fetch garden data + settings from background
-  const [gardenResp, settingsResp] = await Promise.all([
-    chrome.runtime.sendMessage({ type: "getGardens" }),
-    chrome.runtime.sendMessage({ type: "getSettings" })
-  ]);
+  let gardenResp, settingsResp;
+  try {
+    [gardenResp, settingsResp] = await Promise.all([
+      chrome.runtime.sendMessage({ type: "getGardens" }),
+      chrome.runtime.sendMessage({ type: "getSettings" })
+    ]);
+  } catch {
+    showGone();
+    return;
+  }
 
-  const garden = gardenResp.gardens[domain];
-  if (!garden) return;
+  const garden = gardenResp && gardenResp.gardens && gardenResp.gardens[domain];
+  if (!garden || !settingsResp || !settingsResp.settings) { showGone(); return; }
 
   const settings = settingsResp.settings;
   let totalMs = garden._displayTotalMs;
@@ -102,127 +114,157 @@
   });
 
   // --- Unblock friction ---
+  const friction = setupFriction(domain, garden, () => ({ stage, totalMs }));
   const unblockLink = document.getElementById("unblockLink");
-  function openFriction() {
-    startFriction(domain, garden, settings.unblockFriction, stage, totalMs);
-  }
-  unblockLink.addEventListener("click", openFriction);
+  unblockLink.addEventListener("click", friction.open);
   unblockLink.addEventListener("keydown", (e) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      openFriction();
+      friction.open();
     }
   });
 
-  // Escape key closes friction overlay
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      const overlay = document.getElementById("frictionOverlay");
-      if (overlay.style.display !== "none") {
-        overlay.style.display = "none";
-      }
-    }
-  });
+  // Opened from the popup's Unblock button: start the friction at once.
+  if (params.get("unblock") === "1" && garden.isBlocked) friction.open();
 })();
 
-function startFriction(domain, garden, level, stage, totalMs) {
+// The friction dialog. Its listeners are attached once; open() and close() reset one
+// shared state, so reopening never stacks a second Confirm handler or an old timer.
+// The service worker is the authority: it records when the dialog opened (beginUnblock),
+// tells the level and wait, and refuses an unblock that comes too early or untyped.
+function setupFriction(domain, garden, current) {
   const overlay = document.getElementById("frictionOverlay");
-  overlay.style.display = "flex";
-
   const confirmBtn = document.getElementById("frictionConfirm");
   const cancelBtn = document.getElementById("frictionCancel");
   const timerEl = document.getElementById("frictionTimer");
-  const timerCount = document.getElementById("timerCount");
   const inputWrap = document.getElementById("frictionInputWrap");
   const input = document.getElementById("frictionInput");
-
-  // Reset state
-  confirmBtn.disabled = true;
-  input.value = "";
-
-  // Friction preview canvas — show destruction
+  const opener = document.getElementById("unblockLink");
   const fCanvas = document.getElementById("frictionCanvas");
-  const dpr = window.devicePixelRatio || 1;
-  fCanvas.width = 280 * dpr;
-  fCanvas.height = 160 * dpr;
-  fCanvas.getContext("2d").scale(dpr, dpr);
-  const fRenderer = new GardenRenderer(fCanvas, garden.flowerType, false);
-  fRenderer.renderStatic(totalMs, stage);
 
-  let timerDone = false;
-  let inputDone = false;
-  let waitSeconds = 0;
+  const state = { open: false, level: "high", timerDone: false, inputDone: false, interval: null, renderer: null, busy: false };
 
   function renderTimer(seconds) {
     timerEl.textContent = chrome.i18n.getMessage("blockedFrictionWait", [String(seconds)]);
   }
 
-  if (level === "low") {
-    timerDone = true;
-    inputDone = true;
-    confirmBtn.disabled = false;
-    confirmBtn.textContent = chrome.i18n.getMessage("blockedFrictionConfirmLow");
-  } else if (level === "medium") {
-    waitSeconds = 10;
-    inputDone = true;
-    timerEl.style.display = "block";
-    inputWrap.style.display = "none";
-    // Start destruction preview
-    fRenderer.startDestruction(() => {});
-  } else {
-    // High
-    waitSeconds = 30;
-    timerEl.style.display = "block";
-    inputWrap.style.display = "block";
-    document.getElementById("frictionInputLabel").textContent =
-      chrome.i18n.getMessage("blockedFrictionInputLabel", [domain]);
-    confirmBtn.textContent = chrome.i18n.getMessage("blockedFrictionConfirm");
-    fRenderer.startDestruction(() => {});
+  function checkReady() {
+    confirmBtn.disabled = !(state.open && state.timerDone && state.inputDone) || state.busy;
   }
 
-  // Timer countdown
-  let interval = null;
-  const inputAC = new AbortController();
-  if (waitSeconds > 0) {
-    renderTimer(waitSeconds);
-    interval = setInterval(() => {
-      waitSeconds--;
-      renderTimer(waitSeconds);
-      if (waitSeconds <= 0) {
-        clearInterval(interval);
-        interval = null;
-        timerDone = true;
+  function stopTimer() {
+    if (state.interval) clearInterval(state.interval);
+    state.interval = null;
+  }
+
+  function startTimer(ms) {
+    stopTimer();
+    let seconds = Math.ceil(ms / 1000);
+    state.timerDone = seconds <= 0;
+    timerEl.style.display = state.timerDone ? "none" : "block";
+    if (state.timerDone) return;
+    renderTimer(seconds);
+    state.interval = setInterval(() => {
+      seconds--;
+      renderTimer(seconds);
+      if (seconds <= 0) {
+        stopTimer();
+        state.timerDone = true;
         timerEl.style.display = "none";
         checkReady();
       }
     }, 1000);
   }
 
-  // Input validation (high friction)
-  if (level === "high") {
-    input.addEventListener("input", () => {
-      inputDone = input.value.trim().toLowerCase() === domain.toLowerCase();
-      checkReady();
-    }, { signal: inputAC.signal });
+  async function open() {
+    if (state.open) return;
+    state.open = true;
+    state.timerDone = false;
+    state.inputDone = false;
+    confirmBtn.disabled = true;
+    input.value = "";
+    overlay.style.display = "flex";
+
+    let resp;
+    try {
+      resp = await chrome.runtime.sendMessage({ type: "beginUnblock", domain });
+    } catch {
+      resp = null;
+    }
+    if (!state.open) return; // closed while waiting
+    const level = (resp && resp.level) || "high";
+    state.level = level;
+
+    const { stage, totalMs } = current();
+    const dpr = window.devicePixelRatio || 1;
+    fCanvas.width = 280 * dpr;
+    fCanvas.height = 160 * dpr;
+    fCanvas.getContext("2d").scale(dpr, dpr);
+    state.renderer = new GardenRenderer(fCanvas, garden.flowerType, false);
+    state.renderer.renderStatic(totalMs, stage);
+
+    if (level === "low") {
+      state.inputDone = true;
+      inputWrap.style.display = "none";
+      confirmBtn.textContent = chrome.i18n.getMessage("blockedFrictionConfirmLow");
+      startTimer(0);
+    } else {
+      state.inputDone = level !== "high";
+      inputWrap.style.display = level === "high" ? "block" : "none";
+      if (level === "high") {
+        document.getElementById("frictionInputLabel").textContent =
+          chrome.i18n.getMessage("blockedFrictionInputLabel", [domain]);
+      }
+      confirmBtn.textContent = chrome.i18n.getMessage("blockedFrictionConfirm");
+      state.renderer.startDestruction(() => {});
+      startTimer((resp && resp.waitMs) || (level === "medium" ? 10000 : 30000));
+    }
+    checkReady();
+    (level === "high" ? input : cancelBtn).focus();
   }
 
-  function checkReady() {
-    confirmBtn.disabled = !(timerDone && inputDone);
-  }
-
-  // Cancel — clean up timer and input listener
-  cancelBtn.addEventListener("click", () => {
+  function close() {
+    if (!state.open) return;
+    state.open = false;
+    stopTimer();
+    if (state.renderer) state.renderer.stop();
+    state.renderer = null;
     overlay.style.display = "none";
-    if (interval) clearInterval(interval);
-    inputAC.abort();
-    fRenderer.stop();
-  }, { once: true });
+    chrome.runtime.sendMessage({ type: "cancelUnblock", domain }).catch(() => {});
+    opener.focus();
+  }
 
-  // Confirm unblock
+  input.addEventListener("input", () => {
+    state.inputDone = state.level !== "high" || input.value.trim().toLowerCase() === domain.toLowerCase();
+    checkReady();
+  });
+
+  cancelBtn.addEventListener("click", close);
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && state.open) close();
+  });
+
   confirmBtn.addEventListener("click", async () => {
-    if (confirmBtn.disabled) return;
-    await chrome.runtime.sendMessage({ type: "unblockSite", domain });
-    // Navigate to the site
-    window.location.href = `https://${domain}`;
-  }, { once: true });
+    if (confirmBtn.disabled || state.busy) return;
+    state.busy = true;
+    checkReady();
+    let resp;
+    try {
+      resp = await chrome.runtime.sendMessage({ type: "unblockSite", domain, typed: input.value });
+    } catch {
+      resp = null;
+    }
+    state.busy = false;
+    if (resp && resp.ok) {
+      stopTimer();
+      window.location.href = `https://${domain}`;
+      return;
+    }
+    // Refused (too early, not typed, or the dialog expired): restart the wait honestly.
+    if (resp && resp.reason === "wait" && resp.remainingMs) startTimer(resp.remainingMs);
+    else if (resp && resp.reason === "not-started") { close(); open(); return; }
+    checkReady();
+  });
+
+  return { open, close };
 }

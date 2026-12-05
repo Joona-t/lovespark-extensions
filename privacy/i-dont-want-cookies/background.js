@@ -7,9 +7,12 @@ const DEFAULTS = {
   whitelistedDomains: [],
   isEnabled: true,
   autoDecline: false,
-  darkMode: false,
-  domainStats: {}, // { "example.com": 42 }
 };
+
+// Keys written by earlier versions and no longer used. `domainStats` was a per-site
+// tally of where banners were hidden (a browsing-history proxy kept without asking);
+// `darkMode` was replaced by the shared `theme` key.
+const RETIRED_KEYS = ['domainStats', 'darkMode'];
 
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
@@ -26,7 +29,10 @@ chrome.runtime.onInstalled.addListener(async ({ reason }) => {
     for (const [k, v] of Object.entries(DEFAULTS)) {
       if (!(k in existing)) fill[k] = v;
     }
+    // The old settings switch "Dark mode" stored darkMode; the popup now reads only theme.
+    if (existing.darkMode && !existing.theme) fill.theme = 'dark';
     if (Object.keys(fill).length) await chrome.storage.local.set(fill);
+    await chrome.storage.local.remove(RETIRED_KEYS);
   }
 
   chrome.action.setBadgeBackgroundColor({ color: '#FF69B4' });
@@ -38,6 +44,15 @@ chrome.runtime.onStartup.addListener(() => {
   chrome.action.setBadgeBackgroundColor({ color: '#FF69B4' });
 });
 
+// Every read-modify-write of storage goes through this chain, so two tabs reporting
+// at the same moment cannot both read the old total and lose one report.
+let writeChain = Promise.resolve();
+function serialised(fn) {
+  const run = writeChain.then(fn, fn);
+  writeChain = run.catch((err) => console.warn('[cookie-banner-blocker] storage update failed:', err));
+  return run;
+}
+
 // ── Alarms ────────────────────────────────────────────────────────────────────
 
 function scheduleAlarms() {
@@ -45,7 +60,7 @@ function scheduleAlarms() {
 }
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'dailyReset') await checkDailyReset();
+  if (alarm.name === 'dailyReset') await serialised(checkDailyReset);
 });
 
 async function checkDailyReset() {
@@ -58,21 +73,8 @@ async function checkDailyReset() {
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 
-let badgeQueue = 0;
-let badgeFlushTimer = null;
-
-function queueBadge(n) {
-  badgeQueue += n;
-  clearTimeout(badgeFlushTimer);
-  badgeFlushTimer = setTimeout(flushBadge, 500);
-}
-
-async function flushBadge() {
-  if (badgeQueue <= 0) return;
-  const { bannersHiddenToday } = await chrome.storage.local.get('bannersHiddenToday');
-  const newVal = (bannersHiddenToday || 0) + badgeQueue;
-  badgeQueue = 0;
-  chrome.action.setBadgeText({ text: newVal >= 1000 ? `${Math.floor(newVal / 1000)}k` : String(newVal) });
+async function updateBadge(count) {
+  await chrome.action.setBadgeText({ text: count >= 1000 ? `${Math.floor(count / 1000)}k` : String(count) });
 }
 
 // ── Message handling ──────────────────────────────────────────────────────────
@@ -85,35 +87,23 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 async function handle(msg, sender) {
   switch (msg.type) {
 
-    case 'CHECK_SITE': {
-      const data = await chrome.storage.local.get(['isEnabled', 'whitelistedDomains', 'autoDecline']);
-      const whitelisted = (data.whitelistedDomains || []).includes(msg.domain);
-      return {
-        isEnabled: data.isEnabled !== false,
-        whitelisted,
-        autoDecline: !!data.autoDecline,
-      };
-    }
-
     case 'HIDDEN': {
-      const data = await chrome.storage.local.get(['bannersHiddenToday', 'bannersHiddenTotal', 'domainStats']);
-      const stats = data.domainStats || {};
-      stats[msg.domain] = (stats[msg.domain] || 0) + msg.count;
-      const newToday = (data.bannersHiddenToday || 0) + msg.count;
-      const newTotal = (data.bannersHiddenTotal || 0) + msg.count;
-      await chrome.storage.local.set({
-        bannersHiddenToday: newToday,
-        bannersHiddenTotal: newTotal,
-        domainStats: stats,
+      const count = Number.isInteger(msg.count) && msg.count > 0 ? msg.count : 0;
+      if (!count) return { ok: false };
+      return serialised(async () => {
+        const data = await chrome.storage.local.get(['bannersHiddenToday', 'bannersHiddenTotal']);
+        const newToday = (data.bannersHiddenToday || 0) + count;
+        const newTotal = (data.bannersHiddenTotal || 0) + count;
+        await chrome.storage.local.set({ bannersHiddenToday: newToday, bannersHiddenTotal: newTotal });
+        await updateBadge(newToday);
+        return { ok: true };
       });
-      queueBadge(msg.count);
-      return { ok: true };
     }
 
     case 'GET_STATS': {
       return chrome.storage.local.get([
         'bannersHiddenToday', 'bannersHiddenTotal', 'lastResetDate',
-        'whitelistedDomains', 'isEnabled', 'autoDecline', 'darkMode', 'domainStats',
+        'whitelistedDomains', 'isEnabled', 'autoDecline',
       ]);
     }
 
@@ -128,18 +118,22 @@ async function handle(msg, sender) {
     }
 
     case 'ADD_WHITELIST': {
-      const { whitelistedDomains } = await chrome.storage.local.get('whitelistedDomains');
-      const list = whitelistedDomains || [];
-      if (!list.includes(msg.domain)) list.push(msg.domain);
-      await chrome.storage.local.set({ whitelistedDomains: list });
-      return { ok: true };
+      return serialised(async () => {
+        const { whitelistedDomains } = await chrome.storage.local.get('whitelistedDomains');
+        const list = whitelistedDomains || [];
+        if (!list.includes(msg.domain)) list.push(msg.domain);
+        await chrome.storage.local.set({ whitelistedDomains: list });
+        return { ok: true };
+      });
     }
 
     case 'REMOVE_WHITELIST': {
-      const { whitelistedDomains } = await chrome.storage.local.get('whitelistedDomains');
-      const list = (whitelistedDomains || []).filter((d) => d !== msg.domain);
-      await chrome.storage.local.set({ whitelistedDomains: list });
-      return { ok: true };
+      return serialised(async () => {
+        const { whitelistedDomains } = await chrome.storage.local.get('whitelistedDomains');
+        const list = (whitelistedDomains || []).filter((d) => d !== msg.domain);
+        await chrome.storage.local.set({ whitelistedDomains: list });
+        return { ok: true };
+      });
     }
 
     case 'SET_WHITELIST': {
@@ -148,19 +142,15 @@ async function handle(msg, sender) {
     }
 
     case 'RESET_STATS': {
-      await chrome.storage.local.set({
-        bannersHiddenToday: 0,
-        bannersHiddenTotal: 0,
-        domainStats: {},
-        lastResetDate: todayStr(),
+      return serialised(async () => {
+        await chrome.storage.local.set({
+          bannersHiddenToday: 0,
+          bannersHiddenTotal: 0,
+          lastResetDate: todayStr(),
+        });
+        await chrome.action.setBadgeText({ text: '0' });
+        return { ok: true };
       });
-      chrome.action.setBadgeText({ text: '0' });
-      return { ok: true };
-    }
-
-    case 'SET_DARK_MODE': {
-      await chrome.storage.local.set({ darkMode: msg.darkMode });
-      return { ok: true };
     }
 
     default:

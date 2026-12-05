@@ -8,6 +8,8 @@ function applyTheme(t) {
   document.body.classList.add('theme-' + t);
   const label = document.getElementById('themeLabel');
   if (label) label.textContent = THEME_NAMES[t] || t;
+  const trigger = document.getElementById('themeToggle');
+  if (trigger) trigger.setAttribute('aria-label', 'Change Theme: ' + (THEME_NAMES[t] || t));
   document.querySelectorAll('.theme-option').forEach(opt => {
     opt.classList.toggle('active', opt.dataset.theme === t);
   });
@@ -181,12 +183,16 @@ function createGardenCard(garden) {
     reblockBtn.textContent = chrome.i18n.getMessage("btnReblock");
     actions.appendChild(reblockBtn);
   }
-  const removeBtn = document.createElement("button");
-  removeBtn.className = "btn-remove-small";
-  removeBtn.dataset.action = "remove";
-  removeBtn.dataset.domain = garden.domain;
-  removeBtn.textContent = chrome.i18n.getMessage("btnRemove");
-  actions.appendChild(removeBtn);
+  // Remove is offered only once a site is unblocked: removing a blocked garden would lift
+  // its block without the friction (the service worker refuses it too).
+  if (!garden.isBlocked) {
+    const removeBtn = document.createElement("button");
+    removeBtn.className = "btn-remove-small";
+    removeBtn.dataset.action = "remove";
+    removeBtn.dataset.domain = garden.domain;
+    removeBtn.textContent = chrome.i18n.getMessage("btnRemove");
+    actions.appendChild(removeBtn);
+  }
   details.appendChild(actions);
 
   card.appendChild(canvas);
@@ -218,8 +224,13 @@ function createGardenCard(garden) {
     const domain = btn.dataset.domain;
 
     if (action === "unblock") {
-      if (!confirm(chrome.i18n.getMessage("confirmUnblock", [domain]))) return;
-      await chrome.runtime.sendMessage({ type: "unblockSite", domain });
+      // Unblocking goes through the garden page's friction (wait, and type the domain on
+      // "high"); the service worker accepts the unblock only from that flow.
+      await chrome.tabs.create({
+        url: chrome.runtime.getURL(`blocked.html?domain=${encodeURIComponent(domain)}&unblock=1`)
+      });
+      window.close();
+      return;
     } else if (action === "reblock") {
       await chrome.runtime.sendMessage({ type: "blockSite", domain });
     } else if (action === "remove") {
@@ -309,8 +320,16 @@ document.addEventListener("click", async (e) => {
 
 // --- Settings link ---
 
-document.getElementById("settingsLink").addEventListener("click", () => {
+const settingsLink = document.getElementById("settingsLink");
+function openSettings() {
   chrome.tabs.create({ url: chrome.runtime.getURL("settings.html") });
+}
+settingsLink.addEventListener("click", openSettings);
+settingsLink.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    openSettings();
+  }
 });
 
 // --- Affirmation ---

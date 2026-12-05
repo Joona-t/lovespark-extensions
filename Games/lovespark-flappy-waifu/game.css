@@ -58,6 +58,20 @@ body::before {
   max-width: 480px;
 }
 
+#title-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.game-mascot {
+  width: 48px;
+  height: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 8px rgba(255, 110, 180, 0.45));
+}
+
 #title {
   font-family: 'Orbitron', monospace;
   font-size: clamp(18px, 3vw, 28px);
@@ -88,6 +102,7 @@ body::before {
   border: 1px solid rgba(255,255,255,0.2);
   border-radius: 8px;
   padding: 6px 12px;
+  min-height: 32px;
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s;

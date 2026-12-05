@@ -12,6 +12,8 @@ function applyTheme(t) {
   document.body.classList.add('theme-' + t);
   const label = document.getElementById('themeLabel');
   if (label) label.textContent = THEME_NAMES[t] || t;
+  const trigger = document.getElementById('themeToggle');
+  if (trigger) trigger.setAttribute('aria-label', 'Change Theme: ' + (THEME_NAMES[t] || t));
   document.querySelectorAll('.theme-option').forEach(opt => {
     opt.classList.toggle('active', opt.dataset.theme === t);
   });
@@ -178,7 +180,7 @@ function renderSiteList() {
 }
 
 function updateVolumeGradient(pct) {
-  soundVolume.style.background =
+  soundVolume.style.backgroundImage =
     `linear-gradient(to right, var(--ls-pink-accent) ${pct}%, var(--ls-text-muted) ${pct}%)`;
 }
 
@@ -226,8 +228,13 @@ siteBlockEnabled.addEventListener('change', () =>
 function addSite() {
   const raw = siteInput.value.trim().toLowerCase();
   if (!raw) return;
-  const domain = raw.replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0];
-  if (!domain) return;
+  let domain = raw.replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split(/[/?#]/)[0];
+  // Keep only plain host names (the service worker drops anything else from its rules);
+  // internationalised names are stored in their ASCII form.
+  try { domain = new URL('http://' + domain).hostname; } catch { domain = ''; }
+  const valid = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/.test(domain);
+  siteInput.setAttribute('aria-invalid', valid ? 'false' : 'true');
+  if (!valid) return;
   if (!blockedSites.includes(domain)) {
     blockedSites.push(domain);
     saveSettings({ blockedSites: [...blockedSites] });

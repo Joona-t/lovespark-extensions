@@ -1,9 +1,9 @@
-# Aaron — Public Knowledge Unblocker
+# Aaron - Open Access Research Paper Finder
 
 > *"Information is power. But like all power, there are those who want to keep it for themselves."*
 > — Aaron Swartz, Guerilla Open Access Manifesto, 2008
 
-A browser extension that finds legal, open-access versions of paywalled research papers — automatically, silently, and without any data collection.
+A browser extension that finds legal, open-access versions of paywalled research papers through OpenAlex, with one click and no LoveSpark analytics or backend.
 
 Built in memory of **Aaron Swartz (1986–2013)**: programmer, activist, co-creator of RSS, builder of the web.
 
@@ -13,8 +13,8 @@ Built in memory of **Aaron Swartz (1986–2013)**: programmer, activist, co-crea
 
 When you land on a paywalled research article, Aaron:
 
-1. Extracts the DOI (Digital Object Identifier) from page metadata
-2. Queries **OpenAlex** — a free, open academic metadata API (CC0 licensed)
+1. Extracts the DOI (Digital Object Identifier) from page metadata and shows a small panel with a "Find open-access copies" button
+2. Only when you click it, queries **OpenAlex** — a free, open academic metadata API (CC0 licensed)
 3. Returns all legal open-access versions found across:
    - Publisher open-access copies (gold OA)
    - Institutional repositories
@@ -24,7 +24,7 @@ When you land on a paywalled research article, Aaron:
 4. Displays a non-intrusive panel with ranked links
 5. Falls back to a "draft author request email" if nothing is found (legally requesting a copy from the author is always permitted)
 
-Results are cached per session — revisiting the same paper is instant with zero network requests.
+Results are cached per tab session — revisiting the same paper is instant with zero network requests. Failed lookups are not cached.
 
 ---
 
@@ -32,11 +32,12 @@ Results are cached per session — revisiting the same paper is instant with zer
 
 - Bypass paywalls or access restricted content
 - Scrape, intercept, or modify publisher pages
-- Collect, store, or transmit any data about you
+- Contact anything before you click: the DOI goes to OpenAlex only on your click (OpenAlex also sees your IP address, as with any web request; see PRIVACY.md)
+- Send anything to LoveSpark: no analytics, no account, no backend
 - Use Sci-Hub or any gray/illegal source
 - Require an account, API key, or backend server
 
-All queries go directly from your browser to the OpenAlex API. This extension has **zero permissions** beyond `host_permissions` for the single API domain it calls.
+All queries go directly from your browser to the OpenAlex API. The extension requests no API permissions; its host access is the OpenAlex API plus the publisher sites listed below, where it shows its panel.
 
 ---
 

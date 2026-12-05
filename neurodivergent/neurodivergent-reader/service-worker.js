@@ -124,6 +124,7 @@ async function injectContentScripts(tabId) {
         'content/agents/StyleAgent.js',
         'content/agents/RulerAgent.js',
         'content/agents/FocusAgent.js',
+        'content/consent-scroll.js',
         'content/agents/DistractionAgent.js',
         'content/agents/TelemetryAgent.js',
         'content/agents/ContentOrchestrator.js',

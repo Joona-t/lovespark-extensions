@@ -33,8 +33,10 @@
     .section { background: rgba(255,255,255,0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1.5px solid rgba(255,182,213,0.4); border-radius: 20px; padding: 24px; margin-bottom: 20px; box-shadow: 0 8px 30px rgba(255,100,160,0.08); }
     .section-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.18em; color: #e91e8c; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 6px; }
     .section-desc { font-size: 0.78rem; color: #906070; line-height: 1.6; margin-bottom: 14px; }
-    .input-row { display: flex; gap: 8px; margin-bottom: 10px; }
-    .input-text { flex: 1; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #ffc0d8; font-family: 'OpenDyslexic', 'Comfortaa', cursive; font-size: 0.82rem; background: white; color: #4a1a30; outline: none; transition: border-color 0.2s; }
+    .input-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .input-row .saved-msg { flex-basis: 100%; margin-left: 0; }
+    .input-row .saved-msg:empty { display: none; }
+    .input-text { flex: 1 1 160px; min-width: 0; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #ffc0d8; font-family: 'OpenDyslexic', 'Comfortaa', cursive; font-size: 0.82rem; background: white; color: #4a1a30; outline: none; transition: border-color 0.2s; }
     .input-text:focus { border-color: #e91e8c; }
     .input-text::placeholder { color: #d0a8b8; }
     .btn-add { padding: 10px 20px; border-radius: 12px; border: none; background: linear-gradient(135deg, #ff80b0, #e91e8c); color: white; font-family: 'OpenDyslexic', 'Comfortaa', cursive; font-weight: 700; font-size: 0.8rem; cursor: pointer; transition: all 0.2s; white-space: nowrap; }
@@ -80,8 +82,10 @@
     .stat-card { text-align: center; padding: 16px 10px; background: linear-gradient(135deg, #fff5f9, #ffe8f0); border-radius: 14px; border: 1px solid #ffd0e0; }
     .stat-val { font-family: 'OpenDyslexic', 'Comfortaa', cursive; font-size: 1.8rem; color: #e91e8c; font-weight: 700; line-height: 1; }
     .stat-lbl { font-size: 0.62rem; color: #8a3060; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 4px; }
-    .footer { text-align: center; margin-top: 30px; padding: 20px; font-size: 0.72rem; color: #c090a8; }
-    .footer a { color: #e91e8c; text-decoration: none; font-weight: 700; }
+    .footer { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; margin-top: 30px; padding: 20px; font-size: 0.72rem; color: #8a5070; }
+    .footer a { display: inline-flex; align-items: center; min-height: 32px; min-width: 32px; padding: 4px 10px; border-radius: 10px; color: #c2185b; text-decoration: none; font-weight: 700; }
+    .data-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .data-list { font-size: 0.75rem; color: #7a4060; line-height: 1.7; margin: 0 0 14px 18px; }
     .footer a:hover { text-decoration: underline; }
     @media (max-width: 500px) { .container { padding: 20px 16px 40px; } .section { padding: 18px; } .setting-row { flex-direction: column; align-items: flex-start; gap: 8px; } .setting-input { width: 100%; } .stats-grid { grid-template-columns: 1fr 1fr; } }
 
@@ -108,7 +112,7 @@
       <div class="stats-grid">
         <div class="stat-card"><div class="stat-val" id="statBlocked">0</div><div class="stat-lbl">Sites Blocked</div></div>
         <div class="stat-card"><div class="stat-val" id="statStreak">0</div><div class="stat-lbl">Day Streak 🔥</div></div>
-        <div class="stat-card"><div class="stat-val" id="statBypasses" aria-live="polite">0</div><div class="stat-lbl">Bypasses</div></div>
+        <div class="stat-card"><div class="stat-val" id="statBypasses" aria-live="polite">0</div><div class="stat-lbl">Reflections</div></div>
       </div>
       <button class="btn-danger" id="resetStats">Reset All Stats</button>
       <span class="saved-msg" id="resetSaved" aria-live="polite" role="status"></span>
@@ -153,8 +157,8 @@
     </div>
 
     <div class="section">
-      <div class="section-title">⏱ Bypass Friction</div>
-      <div class="section-desc">How many seconds must the user wait before they can bypass a block? More friction = more time to reconsider.</div>
+      <div class="section-title">⏱ Reflection Timer</div>
+      <div class="section-desc">After you choose "I still want to go there" on the block screen, how many seconds you wait before you can finish the reflection step. More time = more room to reconsider.</div>
       <div class="setting-row">
         <div>
           <div class="setting-label">Cooldown Timer</div>
@@ -214,26 +218,46 @@
 
       <div style="margin-top: 12px;">
         <button class="btn-save" id="saveBlurSettings">Save</button>
-        <span class="saved-msg" id="blurSaved">✓ Saved!</span>
+        <span class="saved-msg" id="blurSaved" aria-live="polite" role="status">✓ Saved!</span>
       </div>
     </div>
 
     <div class="section">
-      <div class="section-title">📋 Bypass Log</div>
-      <div class="section-desc">Your reflection log — every time you bypassed the shield. Review to understand your patterns.</div>
-      <div class="log-list" id="bypassLog"><span class="empty-state">No bypasses recorded — keep it up! 🌟</span></div>
+      <div class="section-title">📋 Reflection Log</div>
+      <div class="section-desc">Each time you reached "I still want to go there" on the block screen: the site's host name, the time and your note. Kept for 30 days, on this device only.</div>
+      <div class="log-list" id="bypassLog"><span class="empty-state">No reflections recorded — keep it up! 🌟</span></div>
     </div>
 
     <div class="section">
-      <div class="section-title">🚩 Reported Sites</div>
-      <div class="section-desc">Sites you've reported as missed by the blocker. Consider adding them to your custom list above.</div>
+      <div class="section-title">🚩 Sites You Noted</div>
+      <div class="section-desc">Sites you noted on the block screen as missing from the block list. They are not sent anywhere; add them to your custom list here.</div>
       <div class="log-list" id="reportedLog"><span class="empty-state">No sites reported yet</span></div>
     </div>
 
+    <div class="section" id="dataSection">
+      <div class="section-title">🔒 Your Data</div>
+      <div class="section-desc">Everything below is kept only in this browser's local extension storage. Nothing is sent anywhere. You can save a copy or delete all of it.</div>
+      <ul class="data-list">
+        <li>your personal block lists, settings, streak, XP and counters;</li>
+        <li>the host name (for example <em>example.com</em>, never the full page address) of the last 100 blocked sites;</li>
+        <li>your reflection log: host name, time and the note you typed, kept for 30 days;</li>
+        <li>sites you noted as missing from the block list;</li>
+        <li>your journal entries and the reason you wrote when you started.</li>
+      </ul>
+      <div class="data-actions">
+        <button class="btn-save" id="exportData">Export my data (JSON)</button>
+        <button class="btn-danger" id="deleteData">Delete all my data</button>
+        <span class="saved-msg" id="dataMsg" aria-live="polite" role="status"></span>
+      </div>
+    </div>
+
     <div class="footer">
-      Made with 💖 by <a href="https://joona-t.github.io" target="_blank">LoveSpark</a> &middot;
-      <a href="https://ko-fi.com/joona_t" target="_blank">☕ Support us</a> &middot;
-      Free &amp; Open Source
+      <span>Made with 💖 by</span>
+      <a href="https://joona-t.github.io" target="_blank" rel="noopener">LoveSpark</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="https://ko-fi.com/joona_t" target="_blank" rel="noopener">☕ Support us</a>
+      <span aria-hidden="true">&middot;</span>
+      <span>Free &amp; Open Source</span>
     </div>
   </div>
   <script src="options.js"></script>

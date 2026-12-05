@@ -21,12 +21,13 @@ This is a NoFap-friendly tool built for recovery, focus, and intentional browsin
 **Free, open, and private — for real.**
 - **Always free.** No trials, no paywalls, no "premium streak" locked behind a subscription.
 - **Open source (MIT).** Read every line on GitHub and verify exactly what it does.
-- **Zero data collection.** Everything — your block list, your streak, your settings — lives only in `chrome.storage.local` on your own device. Nothing is ever transmitted, sold, or shared.
+- **Zero data collection.** Everything — your block lists, streak, settings, journal and the host names of blocked sites — lives only in `chrome.storage.local` on your own device, and Settings can export or delete all of it. Nothing is ever transmitted, sold, or shared.
 
 **Features:**
 - 🚫 **Custom site blocking** — add any porn, adult, or distracting site to your personal block list and have requests to it blocked automatically.
 - 🔥 **Streak tracker** — build and visualize a daily clean streak that grows the longer you stay on track.
 - 🧭 **Mindful redirect** — when you try to open a blocked site, you're gently sent somewhere better instead, redirecting the impulse toward your goals.
+- 🛡 **On-device image blur** — a small classifier runs in your browser and blurs explicit images on any page, even sites not on the list. No image ever leaves your device.
 - 🔔 **Encouraging notifications** — optional streak milestone and reminder notifications to keep your momentum going.
 - ♿ **Accessibility built in** — OpenDyslexic font, high-contrast retro-pink theme, keyboard-friendly, reduced-motion aware.
 - 🔒 **Local-only & private** — no accounts, no tracking, no external servers.
@@ -39,13 +40,13 @@ The single purpose of Porn Blocker Rewire Brain is to **block user-specified adu
 
 ## Per-permission justification
 
-**storage** — Used to save the user's block list, streak count, and preferences in `chrome.storage.local` so blocking and streak tracking persist between sessions. No data is stored remotely.
+**storage** — Used to save the user's block lists, settings, streak and counters, the host names of blocked sites, a 30-day reflection log, noted sites, journal entries and the onboarding reason in `chrome.storage.local`, so blocking and progress persist between sessions. Settings can export or delete all of it. No data is stored remotely.
 
 **declarativeNetRequest** — Used to block network requests to the sites on the user's block list. This is the core blocking mechanism that prevents blocked adult/distracting sites from loading.
 
 **declarativeNetRequestWithHostAccess** — Used to apply the user's blocking rules to whatever domains they add to their block list, since blocked sites can be any host the user chooses. It enables the blocking rules to match across the user's custom domains.
 
-**tabs** — Used to detect when a tab navigates to a blocked site and to perform the mindful redirect, sending that tab to an encouraging page instead of the blocked content.
+**tabs** — Used to open the extension's own welcome page and dashboard in a new tab, and to compare the addresses of open tabs with the block list once, at the moment the list changes or the shield comes on, so a tab already open on a blocked site is sent to the block page too. No address is stored or sent; tab titles are not read.
 
 **alarms** — Used to schedule periodic daily checks that maintain the streak counter (e.g., daily reset/rollover) and keep blocking state accurate without running a constant background process.
 
@@ -53,7 +54,7 @@ The single purpose of Porn Blocker Rewire Brain is to **block user-specified adu
 
 ## Host-permissions justification
 
-The extension requests `<all_urls>` because the user can add **any** website to their personal block list — there is no fixed set of domains to declare in advance. Broad host access is required so that `declarativeNetRequestWithHostAccess` can apply the user's blocking rules to whatever sites they choose, and so the `tabs`-based redirect can intercept navigation to those user-blocked sites on any domain. This permission is **NOT** used to read, collect, monitor, or transmit page content or browsing history; it is **NOT** used for analytics, advertising, or tracking; and no information about the sites you visit ever leaves your device. Its only function is to enforce the block list and redirect you away from the sites you yourself have chosen to block.
+The extension requests `<all_urls>` because the user can add **any** website to their personal block list — there is no fixed set of domains to declare in advance. Broad host access is required so that `declarativeNetRequestWithHostAccess` can apply the user's blocking rules to whatever sites they choose, so a content script can check each page's address against the block lists (catching blocked sites the network rules miss), and so the on-device classifier can blur explicit images on any page. Page addresses are checked locally and kept only for blocked sites, as host names; images are classified in the browser and not stored. This permission is **NOT** used to collect or transmit page content or browsing history; it is **NOT** used for analytics, advertising, or tracking; and no information about the sites you visit ever leaves your device.
 
 ## Privacy disclosure (CWS Section 5)
 
@@ -75,7 +76,7 @@ The extension requests `<all_urls>` because the user can add **any** website to 
 
 **Privacy policy URL:** https://github.com/Joona-t/lovespark-extensions/blob/main/privacy/porn-blocker-rewire-brain/PRIVACY.md
 
-This extension stores all data (block list, streak, settings) exclusively in `chrome.storage.local` on the user's own device and transmits zero data externally.
+This extension stores all data (block lists, settings, streak and counters, host names of blocked sites, a 30-day reflection log, sites the user noted, journal entries and the onboarding reason) exclusively in `chrome.storage.local` on the user's own device, lets the user export or delete it in Settings, and transmits zero data externally.
 
 ## Reviewer test instructions
 

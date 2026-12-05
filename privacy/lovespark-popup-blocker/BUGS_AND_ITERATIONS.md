@@ -1,5 +1,38 @@
 # Bugs & Iterations
 
+## 2026-12-05: store audit fixes — v1.0.4
+
+Source: `docs/store-audit-2026-12/findings/lovespark-popup-blocker.md` (P0-1, P1-3, P1-4 in part).
+Version: the store has 1.0.3; the repo said 1.0.38 (old auto-bumps that never shipped); this release is 1.0.4.
+
+- **BUG A (P0) Any page could switch the blocker off.** Root cause: the on/off flag lived on
+  `window.__loveSparkEnabled` and was set by a `window.postMessage({__ls:'setEnabled'})` from the isolated
+  script; `event.source === window` is also true for the page's own messages, so one line of page script
+  (or a plain assignment to the flag) turned blocking off before it opened its popups. Fix at the source:
+  the MAIN-world engine keeps all state in a closure (nothing on `window`; the 15 leaked `var` globals are
+  gone too) and asks the isolated script at each decision with a cancelable
+  `lovespark-popup-blocker:query` event. The isolated script's capturing listener on `window` is registered
+  before any page script and calls `preventDefault()` while enabled; a page cannot undo that, and the engine
+  uses DOM functions captured before page scripts run, so a page can only force "on", never "off". Blocked
+  reports use a `lovespark-popup-blocker:blocked` event and are rate-limited in the isolated script
+  (5 per 10 s, 50 per page) because a page can forge them.
+- **BUG B (P1) The ad stylesheet hid ordinary page parts and ignored "Disabled".** Root cause: substring
+  class selectors (`[class*="ad-container"]` matched `thread-container`, `read-container`; `ad-wrapper`
+  matched `head-wrapper`; `content-ad` matched `content-admin`), injected unconditionally by the manifest.
+  Fix: classes match only as a whole class or a class that starts with the word (and words ending in "ad"
+  must end there or continue with "-"); every rule in `content-styles.css` and `youtube-styles.css` sits
+  under `html:not([data-lovespark-popup-off])`, which the isolated script sets while the switch is off.
+- **ls-check 0 fail:** popup gets `role="dialog"` + `aria-labelledby`, the theme trigger `aria-haspopup`,
+  `aria-expanded` and a name; `lib/lovespark-base.css` and `lib/lovespark-theme.js` are loaded and
+  `LoveSparkTheme.init()` replaces the private theme code (the old `darkMode` value still migrates to the
+  Dark theme once). `lib/lovespark-*` copied from the shared library (commit 75c7ca1).
+
+**Verified:** `tools/fleet-test/probes.py popup-blocker`: 2 DEFECT on 1.0.38 code from `git archive HEAD`,
+2 OK on 1.0.4. `tools/fleet-test/probe_adblock.py popup-blocker` (window.open after the page's attacks, five
+ordinary class names, ads still hidden, Disabled shows them, 100 forged reports, switch still works):
+4 DEFECT -> 0, 6 OK. Sweep: loads, 0 manifest errors, 0 install warnings, 0 runtime errors, small targets
+4 -> 0, theme control "menu-button". `ls-check` 34 pass, 0 fail, 4 warn.
+
 ## : |2026-02-20|||fix(youtube): accurate counter + dedup guard for ad skip reporting
 
 **Problem:** |2026-02-20|||fix(youtube): accurate counter + dedup guard for ad skip reporting

@@ -6,38 +6,13 @@ import { createNote, updateNote, loadNoteContent } from '../shared/notes-core.js
 import { autoTitle } from '../shared/formatters.js';
 import { CATEGORIES, DEBOUNCE_LOCAL, DEFAULT_CATEGORY, KEY_SYNC_STATE } from '../shared/constants.js';
 
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  if (toggle && menu) {
-    toggle.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      menu.classList.remove('open');
-    });
-    document.addEventListener('click', () => menu.classList.remove('open'));
-  }
-  chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
-    if (!theme && darkMode) theme = 'dark';
-    applyTheme(theme || 'retro');
-  });
-})();
+// Theme dropdown: the shared LoveSpark menu button (lib/lovespark-theme.js, loaded
+// before this module): Change Theme menu, arrow keys, Escape, aria-expanded.
+// Older versions stored a darkMode flag instead of a theme; carry it over once.
+chrome.storage.local.get(['theme', 'darkMode'], async ({ theme, darkMode }) => {
+  if (!theme && darkMode) await chrome.storage.local.set({ theme: 'dark' });
+  LoveSparkTheme.init();
+});
 
 // ── Sync Feature Detection ────────────────────────────────────
 
@@ -88,21 +63,39 @@ async function init() {
 
 // ── Resume or Create ───────────────────────────────────────────
 
+const RESUME_WINDOW_MS = 5 * 60 * 1000;
+
 async function resumeOrCreate() {
   const storage = getStorage();
 
-  // Check for recent popup note (< 5 min, still untitled)
+  // Reopen the note this popup was writing if it was touched in the last 5 minutes, or
+  // if nothing was ever typed into it (so opening the popup and closing it again does
+  // not leave one more empty note behind each time). Never a note in the trash. The test
+  // used to be "still untitled", but every autosave writes a title (the note's first
+  // line), so after the first save a reopened popup started a new empty note instead
+  // (fixed in 1.0.46).
   if (prefs.lastPopupNoteId) {
     const index = await storage.loadIndex();
     const entry = index.notes.find(n => n.id === prefs.lastPopupNoteId);
 
-    if (entry && !entry.title && (Date.now() - entry.updatedAt < 300000)) {
-      currentNoteId = entry.id;
-      selectedCategory = entry.category;
+    if (entry && !entry.deletedAt) {
       const content = await loadNoteContent(entry.id);
-      $('noteContent').value = content;
-      renderCategoryPills();
-      return;
+      const recent = Date.now() - entry.updatedAt < RESUME_WINDOW_MS;
+      const untouched = !entry.title && !(content || '').trim();
+      if (recent || untouched) {
+        currentNoteId = entry.id;
+        selectedCategory = entry.category;
+        $('noteContent').value = content;
+        // A title the person typed (anything other than the automatic first-line title)
+        // goes back into the title field, or the next autosave would replace it.
+        if (entry.title && entry.title !== autoTitle(content)) {
+          $('noteTitle').value = entry.title;
+          $('noteTitle').style.display = '';
+          $('btnTitle').style.display = 'none';
+        }
+        renderCategoryPills();
+        return;
+      }
     }
   }
 
@@ -115,14 +108,21 @@ async function resumeOrCreate() {
 // ── Category Pills ─────────────────────────────────────────────
 
 function renderCategoryPills() {
-  let html = '';
-  for (const cat of CATEGORIES) {
+  const pills = CATEGORIES.map((cat) => {
     const active = selectedCategory === cat.id;
-    html += `<button class="cat-pill${active ? ' active' : ''}" data-cat="${cat.id}"
-      style="${active ? `color:${cat.color};border-color:${cat.color};background:${cat.bg}` : ''}"
-    >${cat.emoji} ${cat.label}</button>`;
-  }
-  $('categoryPills').innerHTML = html;
+    const btn = document.createElement('button');
+    btn.className = 'cat-pill' + (active ? ' active' : '');
+    btn.dataset.cat = cat.id;
+    btn.setAttribute('aria-pressed', String(active));
+    if (active) {
+      btn.style.color = cat.color;
+      btn.style.borderColor = cat.color;
+      btn.style.background = cat.bg;
+    }
+    btn.textContent = `${cat.emoji} ${cat.label}`;
+    return btn;
+  });
+  $('categoryPills').replaceChildren(...pills);
 }
 
 // ── Save ───────────────────────────────────────────────────────
@@ -225,8 +225,10 @@ function bindEvents() {
       return;
     }
 
-    // Escape → save and close
-    if (e.key === 'Escape') {
+    // Escape → save and close (but an open Change Theme menu takes Escape first:
+    // the shared menu closes and focus returns to its trigger)
+    const themeMenuOpen = document.getElementById('themeMenu')?.classList.contains('open');
+    if (e.key === 'Escape' && !e.defaultPrevented && !themeMenuOpen) {
       flushSave();
       window.close();
     }

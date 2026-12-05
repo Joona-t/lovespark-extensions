@@ -350,6 +350,20 @@ body {
     backdrop-filter: blur(12px);
 }
 
+.game-mascot {
+    width: 48px;
+    height: auto;
+    vertical-align: middle;
+    margin-right: 6px;
+    filter: drop-shadow(0 0 8px rgba(255,182,193,0.6));
+}
+.paused-mascot {
+    display: block;
+    width: 96px;
+    height: auto;
+    margin: 0 auto 8px;
+}
+
 .paused-icon {
     font-size: 4rem;
     line-height: 1;

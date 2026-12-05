@@ -23,3 +23,4 @@ lib/lovespark-badge.js
 lib/lovespark-lifecycle.js
 lib/browser-polyfill.min.js
 lib/lovespark-stats.js
+package-include.txt

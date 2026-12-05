@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.1.48 — A blocked site already open in a tab is blocked when the session starts
+
+**Problem:** Start a focus session with a blocked site open in a tab: the tab stayed usable until it was reloaded or left.
+**Root cause:** the only enforcement is the network rule (`declarativeNetRequest`, `main_frame`), which acts on new page requests; a tab already showing the page makes none. Found by sweeping the fleet for the cause fixed in Focus Blossom 1.0.52 the same day.
+**Fix:** `enableSiteBlocking()` ends with `redirectOpenTabs(domains)`: the open tabs are looked at once (`tab.pendingUrl || tab.url`) and those on a blocked domain or its subdomains go to `blocked.html` (same matching as the rule's `requestDomains`). No new permission; nothing is stored. PRIVACY.md and the listing's `<all_urls>` text say so.
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_focus.py pomo-open-tab`: DEFECT on 1.1.47 (3 s after the session started, the open tab is still on example.com), OK on 1.1.48 (the tab on example.com on the block page, the tab on other.test left alone); the other 11 Pomodoro probes OK.
+**Files:** `background.js`, `manifest.json` (1.1.47 -> 1.1.48), `PRIVACY.md`, `CWS-LISTING.md`, `SUBMIT.md`; `tools/fleet-test/probe_focus.py`.
+
 ## 2026-05-26: ITER-039 — UX fixes pack + Sparky gradient theme import (v1.1.39)
 
 **Problem:** Five user-reported gaps:
@@ -95,3 +103,37 @@
 **Fix:** Reverted all 76 git repos to last committed state. Fixed 3 extensions (cookie-nuke, breathe, planner) that had the bug baked into commits. Added footer buttons (LoveSpark Suite, Ko-fi, Report a Bug) to all 26 missing extensions. Updated shared lib footer to make LoveSpark Suite a proper link to lovespark.love. Deployed `guard-fleet-sync.sh` — 4-gate pre-sync validator that blocks automations introducing undefined CSS variables.
 **Files:** popup.css, popup.html, lib/lovespark-footer.js, lib/lovespark-footer.css
 **Commit:** fleet-wide fix, multiple commits
+
+## 2026-12-05: Source of the live 1.1.46 brought into git
+
+**Problem:** The package live on the Chrome Web Store, "Pomodoro Timer & Site Blocker - LoveSpark" 1.1.46, was built on 2026-10-02 outside git and uploaded. This folder still held 1.1.45 under the old names ("Pomodoro Focus Timer & ADHD Study Tool by LoveSpark", "LoveSpark Focus"), with the dead Go Back button.
+**Root cause:** The 2026-10-02 build edited a copy of the source and its edits never came back into a repository.
+**Fix:** Every file of `pomodoro-timer-site-blocker-lovespark-1.1.46-chrome.zip` copied in with identical bytes (11 files changed, none added or deleted). `manifest.json` is the package's, byte for byte (version 1.1.46, no Firefox `browser_specific_settings` block: the October build kept the Firefox manifest separately).
+
+What the October build changed (read from the diffs against 1.1.45):
+1. Blocked page Go Back button works: the inline `onclick="history.back()"` (blocked by the MV3 extension-page CSP) is replaced by `id="go-back"` in `blocked.html` and a click listener in `blocked.js`.
+2. Name: "Pomodoro Timer & Site Blocker - LoveSpark" in the English locales (en, en_AU, en_GB, en_US now identical), the action `default_title` and the titles of `popup.html`, `timer.html`, `settings.html` and `blocked.html`.
+3. Description: "Focus on work and study with a Pomodoro timer, distraction blocking, tasks and session statistics." (the emoji description is gone).
+
+Not in the live package: `PRIVACY.md` in the package still points the issues and source links at the old `Joona-t/lovespark-focus` repository; commit 24dd942 (2026-10-08) had pointed them at `Joona-t/lovespark-extensions`. Parity with the live package comes first, so the old links are back; re-apply the two link lines in the next version.
+**Verified:** `tools/fleet-test/package_parity.py` exits 0 (139 files, 0 not reproduced). `sweep.py` for this folder: see the 2026-12-05 audit report.
+
+## 2026-12-05 — v1.1.47 — store audit fixes (timer wake-ups, blocking rules, blocked page, popup layout)
+
+**Problems and root causes (each run in a headless browser on the 1.1.46 code first):**
+1. A link on a web page to a blocked site showed Chrome's "ERR_BLOCKED_BY_CLIENT" page instead of the block page. Root cause: the redirect target `blocked.html` was not declared web-accessible, so Chrome refuses a web-initiated redirect to it (typing the address worked, clicking a link did not). Audit P0-2.
+2. A 5-second `stateSave` alarm ran during every session, rewriting `remainingSeconds` (Chrome clamps it to 30 s in a packed install). Nothing needed it: every page and the worker compute the remaining time from the stored `endTime`. Each write also fired `storage.onChanged` in every tab. After a session ended, `stateSave` and `badgeTick` were never cleared, so the 5-second alarm kept waking the worker while idle.
+3. Every open tab's content script, and the popup and timer page every second, sent `UPDATE_BADGE` to the worker (10 messages from 5 tabs in 2.5 s), waking it for a badge that shows whole minutes and that the worker already updates once a minute.
+4. Turning site blocking off (or emptying the list) during a focus session left the rules active: `enableSiteBlocking` returned early instead of removing them.
+5. `urlFilter: '||x.com'` has no end anchor, so it also blocked `x.comcast.test` and `x.com.example.test`. Any string typed into the blocklist went into a rule unvalidated (one bad entry fails the whole rule batch).
+6. The `autoStart` alarm started the next session even after a Reset in the meantime (no state check, not cleared by Reset or Start).
+7. The daily counters and streak used the UTC date (`toISOString`), so "today" rolled over at 02:00 in Helsinki.
+8. The session-end alarm and the startup recovery could both count one expired session (no guard).
+9. The message handler had no try/catch, so a thrown error left the page waiting on a closed channel.
+10. Blocked page: no Sparky; "Go Back" in a tab with no page before it (a blocked site opened in a new tab) did nothing.
+11. Popup 698 px tall; full-timer and settings buttons in the theme menu's row (22x32 and 31x32 px); the task box and the settings page's duration fields and domain field had no accessible name; 45 targets under 32 px across the pages.
+12. `PRIVACY.md` and the store host-permission text said nothing is injected into pages, but the floating-timer content script runs on every page; the listing promised an OpenDyslexic font that is not shipped; privacy links pointed at the archived single-extension repository; version stamps said 1.1.43. The Firefox `browser_specific_settings` block was missing (the October Chrome build dropped it).
+
+**Fixes:** `web_accessible_resources` for `blocked.html` only (no new permission or host access); `stateSave` alarm removed (and cleared once for upgraders), the session's alarms cleared when it completes; all `UPDATE_BADGE` senders and the handler removed; `enableSiteBlocking` lifts the rules when blocking is off or the list is empty, builds rules with `requestDomains` from validated host names (`cleanDomain`), and the settings page refuses invalid entries (`aria-invalid`); `autoStart` records the session type it is for and starts only if the timer is still idle on that type (Reset, Start and a type switch clear it); local day from the shared library's `LoveSparkDay` (`importScripts('lib/lovespark-stats.js')`); one completion at a time (`completeSessionOnce`, re-checks `timerState === 'running'`); handler wrapped in try/catch; the content script reads and mirrors only the 14 keys it uses instead of the whole store; blocked page shows Sparky and Go Back closes a tab that has no history; popup body scrolls within 520 px, full timer and settings moved to their own row (timer page: settings moved out of the header too), names on every control, 32 px targets; theme triggers carry "Change Theme: <theme>"; docs corrected; Firefox block restored from commit fe5470e; shared `lib/lovespark-*` copied from `infrastructure/lovespark-shared-lib`.
+
+**Not changed (reported to Joona):** the floating timer still runs as a content script on every page (narrowing it needs `scripting` + `activeTab` or a behaviour change); `<all_urls>` host access stays (the DNR redirect needs it).

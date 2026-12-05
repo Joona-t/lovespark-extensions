@@ -55,6 +55,17 @@ if (catEl) {
 const params = new URLSearchParams(window.location.search);
 const blockedUrl = params.get('url') || '';
 
+// ── Count this block ──
+// Most blocks are network redirects (rules.json) that reach this page before any
+// content script runs, so the count, streak and block XP are kept here, once per
+// navigation to this page (not on reload or back/forward). Only the host name of
+// the blocked address is stored (unknown for network redirects).
+(() => {
+  const nav = performance.getEntriesByType('navigation')[0];
+  if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return;
+  safeSend({ type: 'SITE_BLOCKED', url: isValidUrl(blockedUrl) ? blockedUrl : '' });
+})();
+
 // ── Floating hearts ──
 const heartEmojis = ['\u{1F495}', '\u{1F338}', '\u2728', '\u{1F496}', '\u{1F98B}', '\u{1F9E0}', '\u2B50'];
 const heartsContainer = document.getElementById('hearts');
@@ -191,8 +202,9 @@ document.getElementById('btnBack').addEventListener('click', () => {
 });
 
 // ── Report a site ──
-document.getElementById('reportToggle').addEventListener('click', () => {
-  document.getElementById('reportForm').classList.toggle('visible');
+document.getElementById('reportToggle').addEventListener('click', (e) => {
+  const open = document.getElementById('reportForm').classList.toggle('visible');
+  e.currentTarget.setAttribute('aria-expanded', String(open));
 });
 
 document.getElementById('reportSubmit').addEventListener('click', () => {
@@ -299,9 +311,14 @@ document.getElementById('bypassConfirm').addEventListener('click', () => {
     reason: reason
   });
 
-  if (blockedUrl && isValidUrl(blockedUrl)) {
-    window.location.href = blockedUrl;
-  } else {
-    window.history.back();
-  }
+  // There is no per-site bypass: the browser's block rule would send the tab
+  // straight back here (and network redirects do not even say which page was
+  // blocked). Say so plainly instead of pretending to proceed; pausing the
+  // shield from the toolbar popup is the real, timed way through.
+  document.getElementById('bypassReason').classList.remove('visible');
+  document.getElementById('bypassConfirm').classList.remove('visible');
+  const note = document.getElementById('bypassNote');
+  note.textContent = 'Noted in your reflection log on this device. This page has no skip button: '
+    + 'to visit a blocked site, pause the shield from the toolbar button (up to 60 minutes).';
+  note.classList.add('visible');
 });

@@ -122,6 +122,13 @@ function hideByPromotedLabel(root) {
 
 function sweep(root) {
   const isOldReddit = location.hostname === 'old.reddit.com';
+  // A newly inserted ad can be the mutation root itself, not its descendant.
+  if (root.nodeType === Node.ELEMENT_NODE) {
+    const selectors = [...(isOldReddit ? OLD_REDDIT_SELECTORS : NEW_REDDIT_SELECTORS), ...SIDEBAR_SELECTORS];
+    for (const selector of selectors) {
+      if (root.matches(selector)) { hideElement(root); break; }
+    }
+  }
 
   if (isOldReddit) {
     for (const sel of OLD_REDDIT_SELECTORS) {

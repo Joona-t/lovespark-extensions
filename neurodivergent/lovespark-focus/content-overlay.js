@@ -291,23 +291,9 @@ function updateDisplay() {
   }
 }
 
-function sendBadgeUpdate() {
-  const data = currentState;
-  if (data.timerState !== 'running' || !data.endTime) return;
-  const remaining = Math.max(0, Math.ceil((data.endTime - Date.now()) / 1000));
-  const mm = Math.floor(remaining / 60);
-  const isBreak = data.sessionType === 'shortBreak' || data.sessionType === 'longBreak';
-  chrome.runtime.sendMessage({
-    action: 'UPDATE_BADGE',
-    text: remaining > 0 ? `${mm}m` : '',
-    sessionType: data.sessionType,
-  }).catch(() => {});
-}
-
 function startTick() {
   stopTick();
   updateDisplay();
-  sendBadgeUpdate();
   scheduleTick();
 }
 
@@ -394,13 +380,25 @@ function onDragEnd(e) {
 
 // ── Storage change listener ───────────────────────────────────────────────────
 
+// The keys the overlay reads. Tabs never load the rest of the store (tasks, history, stats).
+const OVERLAY_KEYS = [
+  'timerState', 'endTime', 'remainingSeconds', 'sessionType',
+  'focusDuration', 'shortBreakDuration', 'longBreakDuration',
+  'overlayVisible', 'overlayMinimized', 'overlayPosition',
+  'soundEnabled', 'soundVolume', 'lastChimeTime', 'lastChimeType',
+];
+
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return;
 
-  // Apply changes to local state
+  // Apply changes to local state (only the keys this overlay uses)
+  let relevant = false;
   for (const [key, { newValue }] of Object.entries(changes)) {
+    if (!OVERLAY_KEYS.includes(key)) continue;
     currentState[key] = newValue;
+    relevant = true;
   }
+  if (!relevant) return;
 
   // Handle chime trigger
   if (changes.lastChimeTime) {
@@ -436,7 +434,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 
 // ── Initialize ────────────────────────────────────────────────────────────────
 
-chrome.storage.local.get(null, (data) => {
+chrome.storage.local.get(OVERLAY_KEYS, (data) => {
   currentState = data || {};
 
   // Only show overlay if timer is running or was paused

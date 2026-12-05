@@ -6,7 +6,6 @@ const toggleAutoDecl  = document.getElementById('toggle-auto-decline');
 const toggleDark      = document.getElementById('toggle-dark');
 const statToday       = document.getElementById('stat-today');
 const statTotal       = document.getElementById('stat-total');
-const domainTbody     = document.getElementById('domain-tbody');
 const exportCsvBtn    = document.getElementById('export-csv');
 const resetStatsBtn   = document.getElementById('reset-stats');
 const wlInput         = document.getElementById('wl-input');
@@ -21,20 +20,22 @@ let cachedStats = {};
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 async function init() {
-  const data = await chrome.runtime.sendMessage({ type: 'GET_STATS' });
+  document.getElementById('ext-version').textContent = 'v' + chrome.runtime.getManifest().version;
+  const [data, { theme }] = await Promise.all([
+    chrome.runtime.sendMessage({ type: 'GET_STATS' }),
+    chrome.storage.local.get('theme'),
+  ]);
   cachedStats = data;
   applyState(data);
+  toggleDark.checked = theme === 'dark';
 }
 
 function applyState(data) {
   toggleEnabled.checked  = data.isEnabled !== false;
   toggleAutoDecl.checked = !!data.autoDecline;
-  toggleDark.checked     = !!data.darkMode;
 
   statToday.textContent = (data.bannersHiddenToday || 0).toLocaleString();
   statTotal.textContent = (data.bannersHiddenTotal || 0).toLocaleString();
-
-  renderDomainTable(data.domainStats || {});
 
   whitelistedDomains = data.whitelistedDomains || [];
   renderWhitelist();
@@ -50,41 +51,12 @@ toggleAutoDecl.addEventListener('change', () =>
   chrome.runtime.sendMessage({ type: 'SET_AUTO_DECLINE', autoDecline: toggleAutoDecl.checked })
 );
 
-// ── Dark mode ─────────────────────────────────────────────────────────────────
+// ── Dark popup ────────────────────────────────────────────────────────────────
+// Writes the same `theme` key the popup's Change Theme menu uses (the old darkMode key
+// was ignored by the popup as soon as any theme had been chosen).
 toggleDark.addEventListener('change', () =>
-  chrome.runtime.sendMessage({ type: 'SET_DARK_MODE', darkMode: toggleDark.checked })
+  chrome.storage.local.set({ theme: toggleDark.checked ? 'dark' : 'retro' })
 );
-
-// ── Domain stats table ────────────────────────────────────────────────────────
-function renderDomainTable(domainStats) {
-  const entries = Object.entries(domainStats)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10);
-
-  domainTbody.replaceChildren();
-
-  if (!entries.length) {
-    const tr = document.createElement('tr');
-    const td = document.createElement('td');
-    td.colSpan = 2;
-    td.className = 'empty-row';
-    td.textContent = 'No data yet 🌸';
-    tr.appendChild(td);
-    domainTbody.appendChild(tr);
-    return;
-  }
-
-  for (const [domain, count] of entries) {
-    const tr = document.createElement('tr');
-    const tdDomain = document.createElement('td');
-    tdDomain.textContent = domain;
-    const tdCount = document.createElement('td');
-    tdCount.textContent = count.toLocaleString();
-    tr.appendChild(tdDomain);
-    tr.appendChild(tdCount);
-    domainTbody.appendChild(tr);
-  }
-}
 
 // ── Stats: export + reset ─────────────────────────────────────────────────────
 exportCsvBtn.addEventListener('click', () => {
@@ -92,9 +64,6 @@ exportCsvBtn.addEventListener('click', () => {
     ['Banners Hidden Today', cachedStats.bannersHiddenToday || 0],
     ['Banners Hidden Total', cachedStats.bannersHiddenTotal || 0],
     ['Last Reset', cachedStats.lastResetDate || '—'],
-    ['', ''],
-    ['Domain', 'Banners Hidden'],
-    ...Object.entries(cachedStats.domainStats || {}).sort((a, b) => b[1] - a[1]),
   ];
   downloadText('idwc-stats.csv', rows.map((r) => r.join(',')).join('\n'), 'text/csv');
 });
@@ -106,8 +75,6 @@ resetStatsBtn.addEventListener('click', async () => {
   statTotal.textContent = '0';
   cachedStats.bannersHiddenToday = 0;
   cachedStats.bannersHiddenTotal = 0;
-  cachedStats.domainStats = {};
-  renderDomainTable({});
 });
 
 // ── Whitelist ─────────────────────────────────────────────────────────────────
@@ -197,18 +164,11 @@ function downloadText(filename, content, mime) {
   URL.revokeObjectURL(a.href);
 }
 
-function escHtml(str) {
-  return str.replace(/[&<>"']/g, (c) =>
-    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])
-  );
-}
-
 // Refresh stats every 5s
 setInterval(async () => {
   const data = await chrome.runtime.sendMessage({ type: 'GET_STATS' });
   statToday.textContent = (data.bannersHiddenToday || 0).toLocaleString();
   statTotal.textContent = (data.bannersHiddenTotal || 0).toLocaleString();
-  renderDomainTable(data.domainStats || {});
   cachedStats = data;
 }, 5000);
 

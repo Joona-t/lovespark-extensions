@@ -44,24 +44,25 @@
           <option value="high"   data-i18n="settingsFrictionHigh">High</option>
         </select>
       </div>
+      <p class="settings-desc friction-pending" id="frictionPending" aria-live="polite" hidden></p>
     </div>
 
     <!-- Toggles -->
     <div class="settings-card">
       <div class="settings-row">
         <div class="settings-label-group">
-          <span class="settings-label" data-i18n="settingsLabelAffirmations">Show affirmations</span>
+          <span class="settings-label" id="labelAffirmations" data-i18n="settingsLabelAffirmations">Show affirmations</span>
           <span class="settings-desc" data-i18n="settingsDescAffirmations">Daily self-compassion quotes</span>
         </div>
-        <div class="toggle-switch" id="toggleAffirmations" tabindex="0" role="switch" aria-checked="true"></div>
+        <div class="toggle-switch" id="toggleAffirmations" tabindex="0" role="switch" aria-checked="true" aria-labelledby="labelAffirmations"></div>
       </div>
 
       <div class="settings-row">
         <div class="settings-label-group">
-          <span class="settings-label" data-i18n="settingsLabelNotifications">Stage notifications</span>
+          <span class="settings-label" id="labelNotifications" data-i18n="settingsLabelNotifications">Stage notifications</span>
           <span class="settings-desc" data-i18n="settingsDescNotifications">Notify when your garden grows</span>
         </div>
-        <div class="toggle-switch" id="toggleNotifications" tabindex="0" role="switch" aria-checked="true"></div>
+        <div class="toggle-switch" id="toggleNotifications" tabindex="0" role="switch" aria-checked="true" aria-labelledby="labelNotifications"></div>
       </div>
     </div>
 

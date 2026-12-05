@@ -16,7 +16,7 @@ Pomodoro Focus Timer & ADHD Study Tool is a cute, calming focus timer that pairs
 
 Set a focus session, hit start, and the timer counts down your work sprint followed by a short break — the simple, proven Pomodoro rhythm that keeps studying and deep work sustainable. When the session ends, you get a gentle notification so you never have to watch the clock. It's a study timer, a productivity timer, and a distraction blocker in one small, friendly popup.
 
-**Built neurodivergent-first.** This is a focus timer for Chrome made by a neurodivergent developer for people like him. The interface uses the OpenDyslexic font for easier reading, a soft retro-pink theme that's calm instead of clinical, and a friendly mascot instead of yet another utilitarian tomato icon. Big touch targets, clear contrast, full keyboard navigation, and reduced-motion support are baked in — accessibility isn't an afterthought.
+**Built neurodivergent-first.** This is a focus timer for Chrome made by a neurodivergent developer for people like him. The interface uses clear, bundled fonts (no web fonts are fetched), a soft retro-pink theme that's calm instead of clinical, and a friendly mascot instead of yet another utilitarian tomato icon. Big touch targets, clear contrast, full keyboard navigation, and reduced-motion support are baked in — accessibility isn't an afterthought.
 
 **The website blocker is included — not gated.** Add the sites that derail you (social feeds, news, video, anything), and during a focus session those distracting websites are blocked. Use it as a site blocker for studying, a distraction blocker for work, or a way to block distracting websites whenever you need a clean run at a task. Many focus timers lock blocking behind a paywall. This one doesn't.
 
@@ -29,7 +29,7 @@ Set a focus session, hit start, and the timer counts down your work sprint follo
 - 🎯 **ADHD-friendly focus** — calm visuals, one clear action per screen, no overwhelming clutter
 - 🔔 **End-of-session notifications** — know when to work and when to rest without watching the clock
 - 📊 **Local session tracking** — see your focus sprints, stored only on your device
-- 🅰️ **OpenDyslexic font + accessible UI** — readable, keyboard-navigable, reduced-motion aware
+- 🅰️ **Accessible UI** — readable bundled fonts, keyboard-navigable, reduced-motion aware
 - 🆓 **Completely free** — no ads, no upsells, no premium tier, no API keys
 - 🔒 **Zero data collection** — local storage only, nothing transmitted anywhere
 - 💖 **Open source (MIT)** — inspect or fork the code on GitHub
@@ -54,7 +54,7 @@ The single purpose of this extension is to help the user run focused work sessio
 
 ## Host-permissions justification
 
-**`<all_urls>`** — This host permission is required for one feature only: the user-controlled website blocker. Because the user can add *any* domain they personally find distracting to their blocklist, the extension cannot predeclare a finite list of hosts in advance — it must be able to apply the user's `declarativeNetRequest` blocking rules to whichever sites they choose. It is used **only** to block requests to those user-specified sites during focus sessions. It is **not** used to read, collect, inject into, modify, or transmit the content of any web page; the extension has no content scripts that read page data, performs no tracking of browsing history, and sends nothing to any external server.
+**`<all_urls>`** — This host permission is required for one feature only: the user-controlled website blocker. Because the user can add *any* domain they personally find distracting to their blocklist, the extension cannot predeclare a finite list of hosts in advance — it must be able to apply the user's `declarativeNetRequest` blocking rules to whichever sites they choose. It is used to block requests to those user-specified sites during focus sessions, and for the optional floating timer: a content script draws a small timer pill (in its own Shadow DOM) on the page while a session is running or paused. That script reads nothing from the page (no text, forms, URLs or browsing history), reads only the timer's own settings from extension storage, and can be switched off in Settings. Nothing is sent to any external server. At the moment blocking comes on, the service worker also compares the host names of the open tabs with the blocklist once, so a tab already open on a blocked site is sent to the block page too; no address is stored or sent.
 
 ## Privacy disclosure (CWS Section 5)
 
@@ -85,7 +85,7 @@ The single purpose of this extension is to help the user run focused work sessio
 
 This takes about 3 minutes and requires no account or setup.
 
-1. **Open the popup.** Click the extension icon in the toolbar. The Pomodoro timer UI appears with the OpenDyslexic font, retro-pink theme, and mascot. *(~15s)*
+1. **Open the popup.** Click the extension icon in the toolbar. The Pomodoro timer UI appears with the retro-pink theme and mascot. *(~15s)*
 2. **Start a focus session.** Press the start button to begin a focus sprint. Confirm the timer begins counting down. *(~15s)*
 3. **Add a site to the blocklist.** Open the blocklist input and add a test domain, for example `example.com`. Save it. *(~30s)*
 4. **Verify blocking works.** With a focus session active, open a new tab and navigate to `https://example.com`. Confirm the request is blocked (the site does not load). *(~30s)*

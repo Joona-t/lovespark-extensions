@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cozy: ADHD & Dyslexia Accessibility Toolkit</title>
+  <title>Cozy - Dyslexia Reader &amp; Accessibility Tools</title>
   <link rel="stylesheet" href="../lib/lovespark-base.css">
   <link rel="stylesheet" href="../fonts/ui-fonts.css">
   <link rel="stylesheet" href="popup.css">
@@ -33,7 +33,6 @@
         <button class="theme-option" data-theme="slate">Slate</button>
       </div>
     </div>
-        <button id="settings-btn" class="icon-btn" title="Settings" aria-label="Settings">&#x2699;&#xFE0F;</button>
       </div>
     </header>
 
@@ -84,7 +83,7 @@
         <div class="sub-controls" id="font-controls">
           <div class="slider-row">
             <span class="slider-label">Font</span>
-            <select id="font-select" class="font-select">
+            <select aria-label="Font" id="font-select" class="font-select">
               <option value="OpenDyslexic">OpenDyslexic</option>
               <option value="Lexend">Lexend</option>
               <option value="Atkinson Hyperlegible">Atkinson Hyperlegible</option>
@@ -93,25 +92,25 @@
           </div>
           <div class="slider-row">
             <span class="slider-label">Size</span>
-            <input type="range" id="font-size" min="12" max="32" value="18" class="slider">
+            <input aria-label="Font size" type="range" id="font-size" min="12" max="32" value="18" class="slider">
             <span class="slider-value" id="font-size-val">18px</span>
           </div>
           <div class="slider-row">
             <span class="slider-label">Line Height</span>
-            <input type="range" id="line-height" min="10" max="30" value="18" class="slider">
+            <input aria-label="Line Height" type="range" id="line-height" min="10" max="30" value="18" class="slider">
             <span class="slider-value" id="line-height-val">1.8</span>
           </div>
           <div class="slider-row">
             <span class="slider-label">Letter Spacing</span>
-            <input type="range" id="letter-spacing" min="0" max="30" value="5" class="slider">
+            <input aria-label="Letter Spacing" type="range" id="letter-spacing" min="0" max="30" value="5" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Word Spacing</span>
-            <input type="range" id="word-spacing" min="0" max="50" value="10" class="slider">
+            <input aria-label="Word Spacing" type="range" id="word-spacing" min="0" max="50" value="10" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Weight</span>
-            <select id="font-weight" class="font-select">
+            <select aria-label="Font weight" id="font-weight" class="font-select">
               <option value="normal">Normal</option>
               <option value="bold">Bold</option>
             </select>
@@ -130,7 +129,7 @@
         <div class="sub-controls" id="bionic-controls">
           <div class="slider-row">
             <span class="slider-label">Intensity</span>
-            <select id="bionic-intensity" class="font-select">
+            <select aria-label="Bionic intensity" id="bionic-intensity" class="font-select">
               <option value="1">Light</option>
               <option value="2" selected>Medium</option>
               <option value="3">Strong</option>
@@ -150,15 +149,15 @@
         <div class="sub-controls" id="ruler-controls">
           <div class="slider-row">
             <span class="slider-label">Height</span>
-            <input type="range" id="ruler-height" min="40" max="200" value="80" class="slider">
+            <input aria-label="Ruler height" type="range" id="ruler-height" min="40" max="200" value="80" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Opacity</span>
-            <input type="range" id="ruler-opacity" min="10" max="90" value="50" class="slider">
+            <input aria-label="Ruler opacity" type="range" id="ruler-opacity" min="10" max="90" value="50" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Color</span>
-            <input type="color" id="ruler-color" value="#000000" class="color-input">
+            <input aria-label="Ruler color" type="color" id="ruler-color" value="#000000" class="color-input">
           </div>
         </div>
       </div>
@@ -200,17 +199,12 @@
         <div class="sub-controls" id="tts-controls">
           <div class="slider-row">
             <span class="slider-label">Speed</span>
-            <input type="range" id="tts-speed" min="50" max="200" value="100" class="slider">
+            <input aria-label="Reading speed" type="range" id="tts-speed" min="50" max="200" value="100" class="slider">
             <span class="slider-value" id="tts-speed-val">1.0x</span>
           </div>
-          <div class="slider-row">
-            <span class="slider-label">Voice</span>
-            <select id="tts-voice" class="font-select">
-              <option value="">Default</option>
-            </select>
-          </div>
         </div>
-        <p class="hint-text">Select text on any page to hear it read aloud</p>
+        <p class="hint-text">Select text on any page, then press Read aloud. Pick the voice in the reading bar.</p>
+        <p class="voice-note" id="voice-note">Voices come from your device and nothing is sent anywhere. For a more natural voice, add one in your system settings (on a Mac: Accessibility, Spoken Content). Chrome on Windows has no offline natural voice yet. With no voice on the device, Cozy does not read aloud.</p>
       </div>
 
     </section>
@@ -229,27 +223,27 @@
         <div class="sub-controls" id="overlay-controls">
           <div class="slider-row">
             <span class="slider-label">Tint Color</span>
-            <input type="color" id="tint-color" value="#FDCFE1" class="color-input">
+            <input aria-label="Tint Color" type="color" id="tint-color" value="#FDCFE1" class="color-input">
           </div>
           <div class="slider-row">
             <span class="slider-label">Opacity</span>
-            <input type="range" id="tint-opacity" min="0" max="50" value="15" class="slider">
+            <input aria-label="Tint opacity" type="range" id="tint-opacity" min="0" max="50" value="15" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Brightness</span>
-            <input type="range" id="brightness" min="50" max="150" value="100" class="slider">
+            <input aria-label="Brightness" type="range" id="brightness" min="50" max="150" value="100" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Contrast</span>
-            <input type="range" id="contrast" min="50" max="200" value="100" class="slider">
+            <input aria-label="Contrast" type="range" id="contrast" min="50" max="200" value="100" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Temperature</span>
-            <input type="range" id="temperature" min="-100" max="100" value="0" class="slider">
+            <input aria-label="Temperature" type="range" id="temperature" min="-100" max="100" value="0" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Color Filter</span>
-            <select id="color-filter" class="font-select">
+            <select aria-label="Color Filter" id="color-filter" class="font-select">
               <option value="none">None</option>
               <option value="protanopia">Protanopia</option>
               <option value="deuteranopia">Deuteranopia</option>
@@ -270,11 +264,11 @@
         <div class="sub-controls" id="reading-controls">
           <div class="slider-row">
             <span class="slider-label">Max Width</span>
-            <input type="range" id="reading-width" min="480" max="960" value="680" step="20" class="slider">
+            <input aria-label="Reading width" type="range" id="reading-width" min="480" max="960" value="680" step="20" class="slider">
           </div>
           <div class="slider-row">
             <span class="slider-label">Background</span>
-            <input type="color" id="reading-bg" value="#FFF8F0" class="color-input">
+            <input aria-label="Reading mode background" type="color" id="reading-bg" value="#FFF8F0" class="color-input">
           </div>
         </div>
       </div>
@@ -345,7 +339,7 @@
         <div class="sub-controls" id="focus-controls">
           <div class="slider-row">
             <span class="slider-label">Dim Level</span>
-            <input type="range" id="dim-level" min="30" max="90" value="70" class="slider">
+            <input aria-label="Dim Level" type="range" id="dim-level" min="30" max="90" value="70" class="slider">
           </div>
           <label class="toggle-row sub">
             <span class="toggle-label">Lock on click</span>
@@ -412,6 +406,10 @@
       </div>
 
     </section>
+
+    <div class="popup-actions">
+      <button id="settings-btn" class="action-btn" aria-label="Open settings">&#x2699;&#xFE0F; Settings</button>
+    </div>
 
   </div>
   <script src="../lib/browser-polyfill.min.js"></script>

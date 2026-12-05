@@ -2,6 +2,18 @@
 
 All notable changes to Dreamy Garden are documented here.
 
+## [1.0.32] - 2026-12-05
+
+### Fixed
+- The game only draws while something moves: no redrawing on the idle start screen of every new tab, and a hidden tab pauses the run.
+- Reduced motion turns off the canvas sparkles and pulses.
+- Restarting right after dying is no longer covered by the old "Oh No" overlay.
+
+### Added
+- Sparky on the popup and the new-tab page.
+
+Versions 1.0.11 to 1.0.31 are recorded in BUGS_AND_ITERATIONS.md.
+
 ## [1.0.10] - 2026-03-30
 
 ### Fixed

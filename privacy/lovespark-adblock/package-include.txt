@@ -1,0 +1,5 @@
+# Files the package builder (tools/build/package.py) cannot reach by itself.
+# Licence and credits for the bundled filter lists; linked from settings.html (a .txt link is not followed).
+THIRD-PARTY-NOTICES.txt
+# background.js isBlockingMatch() fetches chrome.runtime.getURL(resource.path): those paths are the
+# rule files of manifest.json declarative_net_request.rule_resources, which the builder already includes.

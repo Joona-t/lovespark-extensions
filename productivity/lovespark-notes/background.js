@@ -6,28 +6,30 @@ import { KEY_VERSIONS_PREFIX, MAX_VERSIONS, SYNC_INTERVAL_MINUTES, SYNC_DEBOUNCE
 // ── Google Sync (lazy-loaded, Chrome-only) ────────────────────
 
 let _sync = null;
+let _syncUnavailable = false; // decided once per service-worker life
 let _syncDebounceTimer = null;
 
 async function getSyncModule() {
   if (_sync) return _sync;
+  if (_syncUnavailable) return null;
   try {
     const mod = await import('./shared/sync-google.js');
     if (mod.isGoogleSyncSupported()) {
       _sync = mod;
       return _sync;
     }
-  } catch {}
+  } catch (err) {
+    console.warn('[LoveSpark Notes] Google sync module could not be loaded:', err && err.message);
+  }
+  _syncUnavailable = true;
   return null;
 }
 
 // ── Chrome Commands ───────────────────────────────────────────
 
+// The quick-capture popup shortcut is _execute_action in manifest.json: Chrome opens
+// the popup itself and never sends it here.
 chrome.commands.onCommand.addListener(async (command) => {
-  if (command === 'open-popup') {
-    // Default popup handles this automatically
-    return;
-  }
-
   if (command === 'open-app') {
     await openOrFocusApp();
   }
@@ -164,7 +166,12 @@ async function handleSyncTrigger(msg) {
   if (!sync) return { ok: false };
 
   if (msg.reason === 'manual') {
-    try { await sync.fullSync(); } catch {}
+    try {
+      await sync.fullSync();
+    } catch (err) {
+      console.warn('[LoveSpark Notes] Manual sync failed:', err && err.message);
+      return { ok: false, error: String((err && err.message) || err) };
+    }
     return { ok: true };
   }
 
