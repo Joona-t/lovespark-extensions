@@ -43,7 +43,7 @@ Run from the repo root. Item = store id, registry folder, or store name.
 
 Exit codes: `0` done, `2` held by the gate (reasons printed), `3` API or configuration error, `64` usage error.
 
-State (git-ignored, `tools/ship/state/`): `releases.jsonl`, `submissions.jsonl` (counts toward the weekly cap), `rollbacks.jsonl`, `cancellations.jsonl`, `skips.jsonl` (every `--skip-quality`), `rejected.json` (SHA-256 per item), `evidence/<category>__<folder>.json` (recorded probe runs), `packages/<store_id>/<version>.zip` (each released package; the newest is the default `--previous`).
+State (git-ignored, `tools/ship/state/`): `releases.jsonl`, `submissions.jsonl` (counts toward the weekly cap), `rollbacks.jsonl`, `cancellations.jsonl`, `skips.jsonl` (every `--skip-quality` and `--ack-pr`), `rejected.json` (SHA-256 per item), `evidence/<category>__<folder>.json` (recorded probe runs), `packages/<store_id>/<version>.zip` (each released package; the newest is the default `--previous`).
 
 ## The gate
 
@@ -60,6 +60,7 @@ Each check is a function in `gate.py` returning `(ok, reason)`. Any failure hold
 | secrets | no secret-like file anywhere in the folder (`.env`, `*.pem`, `*.key`, service-account JSON, ...), no private key or token inside a shipped file |
 | home paths | no absolute home-folder path in a shipped text file |
 | ls-check | `ls-check <folder> --strict --json` with `LOVESPARK_SHARED_LIB=<repo>/infrastructure/lovespark-shared-lib` reports 0 failures and 0 warnings (the rule before a store submission is the strict check; the tool's JSON keeps warnings as warnings, so the gate counts them itself. Since 2026-12-05: before that a folder with warnings passed, and 15 of the 20 store folders failed the strict check by hand). Not installed: held, unless `--skip-quality`, which prints a banner and appends to `state/skips.jsonl` |
+| open pull requests | `gh pr list --state open`, then `gh pr diff <n> --name-only` for each: no open pull request touches the folder (the pull request of the checked-out branch does not count). Held when one does, or when the list cannot be read; `--ack-pr <number>` lets a named one through and appends to `state/skips.jsonl`. `check --offline` does not read the list. Since 2026-12-05: Focus Blossom 1.0.50 and 1.0.51 were built while pull request 13, a fix for the same folder open for a month, sat unread |
 | probe evidence | when a `tools/fleet-test/probe_*.py` or `probes.py` names the folder (as `"privacy/x"` or `"privacy" / "x"`), each of those scripts needs a recorded run (`ship.py evidence`) that passed (exit 0, no `DEFECT` line, at least one `OK` line), was made against the SHA-256 of the package about to ship, and is at most 3 days old. The gate never runs a browser itself |
 | rejected hash | a package whose SHA-256 was rejected before is never resubmitted. The zip is deterministic (sorted names, fixed timestamps), so unchanged content gives the same hash. A rejection seen by `status` or `release` in `fetchStatus` is matched to the release record of that version and remembered |
 | weekly cap | at most 3 submissions in any 7 days across all items; the two largest items by `users` in the registry never within 7 days of each other |

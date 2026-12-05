@@ -120,7 +120,7 @@ Also in this phase:
 Runs on the MacBook as a scheduled Claude Code task; every step is a script, and Claude (through the subscription, no paid API) is used only for the fixing and the research reading.
 
 **Every week**
-1. *Pull.* `fetchStatus` for every item (a rejection, a takedown or a warning is caught within the week instead of whenever someone opens the dashboard). `queryMetrics` appended to `fleet/metrics.jsonl`.
+1. *Pull.* Open pull requests and unmerged branches are listed first (`gh pr list --state open`): work already written for a folder is read before anything new is built for it. Added 2026-12-05, after five open pull requests went unread by this audit. `fetchStatus` for every item (a rejection, a takedown or a warning is caught within the week instead of whenever someone opens the dashboard). `queryMetrics` appended to `fleet/metrics.jsonl`.
 2. *Test.* The headless sweep and the defect probes over every folder, and a liveness check of the selectors that depend on other people's sites (YouTube, Reddit, the big consent dialogs), against the live sites.
 3. *Refresh data.* Rebuild the block lists, tracking-parameter lists and cookie selectors from their upstream sources, from an allow-list of licences, with a size-change guard.
 4. *Fix.* Failing probes first, then the next items of the backlog in `findings/`, at most three items a week.
@@ -133,6 +133,7 @@ Runs on the MacBook as a scheduled Claude Code task; every step is a script, and
 
 **The ship gate** (a release is held, not forced, when any line fails)
 - tests, probes, sweep and `ls-check --strict` green; the package rebuilds from a tagged commit; version higher than live; manifest name equals the approved name;
+- no open pull request touches the folder (`tools/ship` holds the release; `--ack-pr` for one that is knowingly left open);
 - permissions not wider than the live version's (wider means review risk and a prompt to every user: held for you);
 - no listing change needed (if one is, it is queued for a dashboard sitting);
 - low-user items first; the cursor pack and the ad blocker never in the same week, and only after that week's first release has passed review;
