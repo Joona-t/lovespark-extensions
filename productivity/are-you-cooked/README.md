@@ -10,12 +10,19 @@ A Chrome extension that counts your open tabs and roasts you accordingly. Part o
 - **Strict warning** at 10+ tabs — fires on every new tab with two options:
   - "Ignore" — dismiss and keep your tab
   - "Be mindful" — closes the tab that triggered the warning
-- **Zero permissions** — does not read your URLs, titles, or any browsing data
+- **One permission (`storage`)** — keeps your theme and two counters on your device; it counts tabs but never reads their URLs, titles or any browsing data
 - **No data collection** — everything stays local, nothing is transmitted
 
 ## Privacy
 
-This extension does not collect, store, or transmit any user data. Tab counts are calculated in memory and never saved or sent anywhere. Zero permissions required.
+Nothing is collected or sent anywhere. The extension asks for one permission, `storage`, and keeps only these in local browser storage on your device:
+
+- your theme choice (`theme`);
+- the highest number of tabs you had open today and the local date it belongs to (`worstToday`);
+- how many times you used "be mindful" today and in total (`mindfulHelpToday`, `mindfulHelpTotal`);
+- for the current browser session only, whether the 5-tab warning was already shown and when the last warning appeared.
+
+It counts open tabs without reading their addresses or titles. Removing the extension deletes all of it.
 
 ## Install
 
