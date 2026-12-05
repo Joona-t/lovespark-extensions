@@ -52,3 +52,6 @@ function updateTimer() {
 
 updateTimer();
 setInterval(updateTimer, 1000);
+
+// Extension pages cannot run inline onclick handlers under MV3 CSP.
+document.getElementById('go-back').addEventListener('click', () => history.back());
