@@ -54,4 +54,15 @@ updateTimer();
 setInterval(updateTimer, 1000);
 
 // Extension pages cannot run inline onclick handlers under MV3 CSP.
-document.getElementById('go-back').addEventListener('click', () => history.back());
+// A blocked link opened in a new tab has no page to go back to: close that tab instead,
+// so the button is never dead (chrome.tabs.remove needs no permission for this).
+document.getElementById('go-back').addEventListener('click', () => {
+  if (history.length > 1) {
+    history.back();
+    return;
+  }
+  chrome.tabs.getCurrent((tab) => {
+    if (chrome.runtime.lastError || !tab) { window.close(); return; }
+    chrome.tabs.remove(tab.id);
+  });
+});

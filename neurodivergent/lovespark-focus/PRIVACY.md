@@ -1,6 +1,6 @@
 # Privacy Policy — Pomodoro Focus Timer & ADHD Study Tool by LoveSpark
 
-**Effective date:** 2026-06-09 · **Applies to extension version:** 1.1.43
+**Effective date:** 2026-12-05 · **Applies to extension version:** 1.1.47
 
 Pomodoro Focus Timer & ADHD Study Tool by LoveSpark ("the extension") is a free, open-source, privacy-first browser extension. It is built on the LoveSpark principle that your data is yours alone. **We do not collect, transmit, sell, or share any of your data — ever.** Everything the extension remembers stays on your own device.
 
@@ -14,7 +14,8 @@ The extension saves a small amount of data **locally on your device only**, usin
 - **Your block list** — the websites *you* choose to block during focus sessions. This list is created by you, stored only on your device, and used only to apply blocking rules locally.
 - **Session counters and streaks** — the number of focus sessions you've completed, daily counts, and any focus streaks, so the extension can show your progress.
 - **Current timer state** — whether a timer is running or paused and the time remaining, so your session survives the popup closing or the browser restarting.
-- **Preferences** — your selected theme (e.g. retro, dark, beige, slate), and notification/sound preferences.
+- **Preferences** — your selected theme (e.g. retro, dark, beige, slate), notification/sound preferences, and where you dragged the floating timer.
+- **Tasks** — the task list you type into the full timer page and the tasks you completed, so the timer can count pomodoros per task.
 
 That's it. There are no accounts, no logins, and no profiles. If you uninstall the extension or clear its storage, this data is gone.
 
@@ -51,17 +52,26 @@ No permission is used for anything beyond the focus-timer purpose described abov
 
 The extension requests `<all_urls>` (access to all sites). This is required for **one reason only**: so the site-blocking feature can block *any* website you choose to add to your block list. Because you might block any site on the web, the blocking rules must be able to apply to any address — there is no way to know your chosen sites in advance.
 
-**What this access is used for:** applying your own site-blocking rules via the browser's `declarativeNetRequest` engine during focus sessions.
+**What this access is used for:**
+
+1. Applying your own site-blocking rules via the browser's `declarativeNetRequest` engine during focus sessions.
+2. The **floating timer**: a small content script runs on the pages you open so it can show a draggable timer pill in the corner while a session is running or paused. It draws its own element (inside a closed-off Shadow DOM box) on top of the page and reads only the timer's own settings from the extension's local storage (time left, session type, durations, sound and overlay preferences). It does not read the page, its text, its forms or its address, and it sends nothing anywhere. While no session is running it shows nothing. You can turn it off in Settings → Floating Overlay.
 
 **What this access is NOT used for — explicitly:**
 
 - It is **not** used to read, record, or collect your browsing history.
 - It is **not** used to track which websites you visit. (The declarative blocking engine applies rules without exposing your visited URLs to the extension.)
-- It is **not** used to inject ads, trackers, scripts, or any content into the pages you view.
+- It is **not** used to inject ads or trackers into the pages you view; the only thing added to a page is the floating timer described above.
 - It is **not** used to read page content or form data.
 - It is **not** used to transmit anything, anywhere.
 
 The broad host permission enables blocking the sites *you* pick, and nothing more.
+
+---
+
+## Optional data sharing with another LoveSpark extension
+
+Settings has an **"external sync"** switch, **off by default**. Only when you turn it on can another installed extension (LoveSpark Planner or the Mission Control bridge) ask this extension for your task list and focus counts; the answer goes straight to that extension in your browser, never to a server. While the switch is off, every such request is refused.
 
 ---
 
@@ -87,7 +97,7 @@ If this policy ever changes, the updated version will be published in the extens
 
 Questions, concerns, or reports can be filed via GitHub issues:
 
-**https://github.com/Joona-t/lovespark-focus/issues**
+**https://github.com/Joona-t/lovespark-extensions/issues**
 
 ---
 
@@ -95,4 +105,4 @@ Questions, concerns, or reports can be filed via GitHub issues:
 
 You do not have to take our word for any of the claims above. The extension is fully open source, and you can read every line of its code to verify that it stores data only locally and transmits nothing:
 
-**https://github.com/Joona-t/lovespark-focus**
+**https://github.com/Joona-t/lovespark-extensions/tree/main/neurodivergent/lovespark-focus**

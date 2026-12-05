@@ -36,6 +36,13 @@ html, body {
   font-family: var(--ls-font-body);
   color: var(--ls-text-dark);
   overflow-x: hidden;
+}
+
+html { overflow-y: hidden; }
+
+/* The popup stays within 520 px; the body scrolls instead of growing the window. */
+body {
+  max-height: 520px;
   overflow-y: auto;
 }
 
@@ -91,38 +98,27 @@ html, body {
   text-transform: uppercase;
 }
 
-.open-tab-btn {
-  background: none;
-  border: none;
-  font-size: 15px;
+/* Full timer + settings: a row of their own (never in the theme menu's row) */
+.tool-row {
+  display: flex;
+  gap: 8px;
+}
+
+.tool-btn {
+  flex: 1;
+  min-height: 32px;
+  background: var(--ls-glass-light);
+  border: 1px solid var(--ls-glass-border);
+  border-radius: var(--ls-radius-sm);
+  font-family: var(--ls-font-body);
+  font-size: 11px;
+  color: var(--ls-text-dark);
   cursor: pointer;
-  padding: 3px 5px;
-  border-radius: 6px;
-  transition: background 0.15s, transform 0.15s;
-  line-height: 1;
-  color: var(--ls-text-muted);
+  transition: background 0.15s;
 }
 
-.open-tab-btn:hover {
-  background: rgba(232, 69, 124, 0.1);
-  color: var(--ls-pink-accent);
-  transform: scale(1.1);
-}
-
-.settings-btn {
-  background: none;
-  border: none;
-  font-size: 17px;
-  cursor: pointer;
-  padding: 3px 5px;
-  border-radius: 6px;
-  transition: background 0.15s, transform 0.15s;
-  line-height: 1;
-}
-
-.settings-btn:hover {
-  background: rgba(232, 69, 124, 0.1);
-  transform: rotate(25deg);
+.tool-btn:hover {
+  background: var(--ls-glass);
 }
 
 /* ── Session tabs ─────────────────────────────────────────────────────────── */

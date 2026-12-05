@@ -22,7 +22,7 @@
         </div>
       </div>
       <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="menu">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="menu" aria-label="Change Theme: Retro Pink">
         <span id="themeLabel">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -36,8 +36,6 @@
         <button class="theme-option" data-theme="warmBrown">Espresso</button>
       </div>
     </div>
-      <button class="open-tab-btn" id="btn-open-tab" title="Open full timer">&#x26F6;</button>
-      <button class="settings-btn" id="settings-btn" title="Settings">⚙️</button>
     </header>
 
     <!-- Session type selector -->
@@ -48,7 +46,7 @@
     </div>
 
     <!-- Task input -->
-    <input type="text" class="task-input" id="task-input" placeholder="What are you focusing on? 🌸" maxlength="120" spellcheck="false">
+    <input type="text" class="task-input" id="task-input" aria-label="What are you focusing on?" placeholder="What are you focusing on? 🌸" maxlength="120" spellcheck="false">
 
     <!-- Progress ring + countdown -->
     <div class="ring-container">
@@ -115,6 +113,12 @@
     </div>
 
     <div class="blocking-indicator" id="blocking-indicator" style="display:none">🔒 Blocking distractions</div>
+
+    <!-- Full timer and settings: their own row, never beside the theme menu -->
+    <div class="tool-row">
+      <button class="tool-btn" id="btn-open-tab" title="Open full timer"><span aria-hidden="true">&#x26F6;</span> Full timer</button>
+      <button class="tool-btn" id="settings-btn" title="Settings"><span aria-hidden="true">⚙️</span> Settings</button>
+    </div>
 
     <!-- Sparkle overlay (shown on session transition) -->
     <div class="sparkles" id="sparkles" aria-hidden="true"></div>
