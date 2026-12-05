@@ -354,9 +354,15 @@ input:checked + .slider::after {
 }
 
 /* ── Disabled state ───────────────────────────────────────────────────────── */
-
-body.disabled .group { opacity: 0.45; pointer-events: none; }
-body.disabled .controls-section .toggle-row { opacity: 1; pointer-events: auto; }
+/* While the extension is off, the category selects are disabled (popup.js sets the
+   `disabled` attribute, so keyboard and screen-reader users meet the same inactive
+   control) and the status line reads "Sponsor Skip is disabled". The stats and the
+   segment list stay at full contrast: they are information, not inactive controls. */
+.mode-select:disabled {
+  cursor: not-allowed;
+  border-style: dashed;
+  color: var(--ls-text-muted);
+}
 
 /* ── Theme: Dark (LoveSpark Noir) ─────────────────────── */
 body.theme-dark {

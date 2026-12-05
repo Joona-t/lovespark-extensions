@@ -201,7 +201,7 @@ async function loadStats() {
 
       const enabled = data.isEnabled !== false;
       toggle.checked = enabled;
-      document.body.classList.toggle('disabled', !enabled);
+      applyEnabledUI(enabled);
   } catch (error) {
     renderLookupStatus({ status: 'unknown', statusPresentation: LoveSparkCore.presentStatus('unknown', null, 0) });
   }
@@ -209,10 +209,28 @@ async function loadStats() {
 
 // ── Toggle ───────────────────────────────────────────────────────────────────
 
+// Off: the category selects become disabled controls (not only unclickable), and the
+// status line is refreshed from the worker ("Sponsor Skip is disabled" while off).
+function applyEnabledUI(enabled) {
+  document.body.classList.toggle('disabled', !enabled);
+  document.querySelectorAll('.mode-select').forEach(select => { select.disabled = !enabled; });
+}
+
+// The switch shows what is saved: if the worker could not save it, it goes back.
 toggle.addEventListener('change', () => {
   const enabled = toggle.checked;
-  document.body.classList.toggle('disabled', !enabled);
-  browser.runtime.sendMessage({ action: 'setEnabled', enabled }).catch(() => {});
+  applyEnabledUI(enabled);
+  browser.runtime.sendMessage({ action: 'setEnabled', enabled })
+    .then((res) => {
+      // background.js answers { ok: false, error } when its handler fails
+      if (!res || res.ok === false) throw new Error((res && res.error) || 'no reply');
+      return loadStats();
+    })
+    .catch((error) => {
+      toggle.checked = !enabled;
+      applyEnabledUI(!enabled);
+      console.warn('[LoveSpark] Enabled switch not saved:', error && error.message);
+    });
 });
 
 // ── Settings ─────────────────────────────────────────────────────────────────
