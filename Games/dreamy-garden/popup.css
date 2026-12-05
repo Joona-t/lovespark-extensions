@@ -36,7 +36,7 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  width: 240px;
+  width: 320px;
   font-family: 'Segoe UI', system-ui, sans-serif;
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
@@ -44,11 +44,21 @@ body {
   text-align: center;
 }
 
-.logo {
-  font-size: 2rem;
-  display: block;
-  margin-bottom: 4px;
+/* Header: mascot and title on the left, theme menu on the right. */
+.popup-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  text-align: left;
 }
+.header-mascot {
+  width: 42px;
+  height: auto;
+  flex-shrink: 0;
+}
+.popup-header h1 { flex: 1; margin-bottom: 0; }
 
 h1 {
   font-size: 1rem;
@@ -113,8 +123,9 @@ p {
 
 .toggle-switch {
   position: relative;
-  width: 44px;
-  height: 24px;
+  flex-shrink: 0;
+  width: 52px;
+  height: 32px;
   background: var(--ls-glass-light);
   border: 1px solid var(--ls-glass-border);
   border-radius: 12px;
@@ -133,8 +144,8 @@ p {
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   background: white;
   border-radius: 50%;
   transition: transform 0.2s ease;
@@ -143,6 +154,10 @@ p {
 
 .toggle-switch.active .toggle-knob {
   transform: translateX(20px);
+}
+.toggle-switch:focus-visible {
+  outline: 2px solid var(--ls-pink-deep);
+  outline-offset: 2px;
 }
 
 /* ── Theme: Dark (LoveSpark Noir) ─────────────────────── */
@@ -245,6 +260,7 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 }
 
 .theme-dropdown-trigger {
+  min-height: 32px;
   background: var(--ls-glass);
   border: 1px solid var(--ls-glass-border);
   border-radius: var(--ls-radius-sm);

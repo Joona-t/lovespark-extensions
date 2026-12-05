@@ -9,11 +9,11 @@
 <link rel="stylesheet" href="lib/lovespark-footer.css">
 </head>
 <body role="dialog" aria-labelledby="popup-title">
-    <span class="logo">🐛</span>
-    <div style="display:flex;align-items:center;justify-content:center;gap:8px;position:relative">
+    <header class="popup-header">
+      <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="header-mascot" width="42" height="28">
       <h1 id="popup-title">Dreamy Garden</h1>
       <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="true">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-expanded="false" aria-haspopup="menu">
         <span id="themeLabel" aria-live="polite">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -24,14 +24,14 @@
         <button class="theme-option" data-theme="slate">Slate</button>
       </div>
     </div>
-    </div>
+    </header>
     <p>Fuzzy caterpillar · Psychedelic garden · Cozy vibes</p>
 
     <button class="play-btn" id="play-btn">Open Game ✨</button>
 
     <div class="toggle-row">
-        <span class="toggle-label">Show on New Tab</span>
-        <div class="toggle-switch" id="newtab-toggle" role="switch" aria-checked="true" tabindex="0">
+        <span class="toggle-label" id="newtab-label">Show on New Tab</span>
+        <div class="toggle-switch" id="newtab-toggle" role="switch" aria-checked="true" tabindex="0" aria-labelledby="newtab-label">
             <span class="toggle-knob"></span>
         </div>
     </div>

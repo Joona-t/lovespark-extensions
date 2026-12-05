@@ -22,6 +22,10 @@ const SIZE     = GRID * CELL;  // 500
 const MOVE_MS  = 140;          // ms per snake step (lower = faster)
 const MAX_PART = 50;           // cap on canvas particles
 
+// Decorative motion (drifting sparkles, death burst, pulsing glows) is off when
+// the person asks the system for reduced motion. The snake still moves.
+const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 /** Segment colours cycle head→tail */
 const SEG_COLS = [
     '#c084fc', // violet-pink   (head)
@@ -145,10 +149,15 @@ function spawnParticle(x, y, burst = false) {
         decay: burst ? 0.022+Math.random()*0.018 : 0.007+Math.random()*0.006,
     });
 }
-function spawnBurst(cx, cy, n) { for (let i=0;i<n;i++) spawnParticle(cx, cy, true); }
+function spawnBurst(cx, cy, n) {
+    if (REDUCED_MOTION) return;
+    for (let i=0;i<n;i++) spawnParticle(cx, cy, true);
+}
 
 function updateParticles() {
-    if (gs.frame % 5 === 0 && gs.particles.length < MAX_PART) {
+    // Ambient sparkles only during a run: on the idle, paused and game-over
+    // screens nothing is spawned, so the frame loop can come to rest.
+    if (gs.phase === 'playing' && !REDUCED_MOTION && gs.frame % 5 === 0 && gs.particles.length < MAX_PART) {
         spawnParticle(Math.random()*SIZE, SIZE+5, false);
     }
     for (let i = gs.particles.length-1; i >= 0; i--) {
@@ -287,7 +296,7 @@ function drawPowerupMushroom(cx, cy, typeIdx, frame, ts) {
 
     // Blink when about to despawn (last 3 seconds)
     const timeLeft = POWERUP_DESPAWN_MS - age;
-    if (timeLeft < 3000 && Math.floor(frame / 6) % 2 === 0) return;
+    if (!REDUCED_MOTION && timeLeft < 3000 && Math.floor(frame / 6) % 2 === 0) return;
 
     ctx.save();
     ctx.translate(cx, cy + sc * 0.25);
@@ -807,7 +816,9 @@ function die() {
     canvasWrap.classList.add('shaking');
     setTimeout(() => canvasWrap.classList.remove('shaking'), 480);
 
-    setTimeout(() => showOverlay(
+    // Kept so a new run started within these 620 ms (Space/Enter) cancels it;
+    // otherwise the stale "Oh No" overlay covered the new, running game.
+    gs.deathOverlayTimer = setTimeout(() => showOverlay(
         '💔 Oh No! 💔',
         `Score: ${gs.score}${gs.score > 0 ? ' — great run! 🌸' : ' — try again! ✨'}`,
         'Try Again 🍄'
@@ -815,7 +826,9 @@ function die() {
 }
 
 function startGame() {
+    clearTimeout(gs.deathOverlayTimer);
     hideOverlay();
+    requestFrame();
     gs.phase      = 'playing';
     gs.snake      = buildSnake();
     gs.dir        = {x:1,y:0};
@@ -878,11 +891,28 @@ document.addEventListener('keydown', e => {
     gs.nextDir   = nd;
     gs.dirLocked = true;
 });
+// Any key may have changed the phase: draw at least one frame.
+document.addEventListener('keydown', () => requestFrame());
 
 elBtn.addEventListener('click', () => {
     if (gs.phase==='paused') {
         hideOverlay(); gs.phase='playing'; gs.lastTick=performance.now();
     } else { startGame(); }
+    requestFrame();
+});
+
+// A hidden tab pauses the run and stops the frame loop.
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        if (gs.phase === 'playing') {
+            gs.phase = 'paused';
+            showOverlay('⏸ Paused 🌸','Your garden is waiting…','Continue ✨');
+        }
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+    } else {
+        requestFrame();
+    }
 });
 
 // ─── Power-Up HUD ───────────────────────────────────────────────────────────
@@ -940,8 +970,23 @@ function drawPowerupHUD(ts) {
 
 // ─── Game Loop ───────────────────────────────────────────────────────────────
 
+// The loop runs only while something moves: during a run, or while death
+// sparkles and "+1" texts fade out. On the start, pause and game-over screens
+// it draws one frame and stops (it used to redraw the whole board at the
+// display's refresh rate on every idle new tab). Hidden tabs never draw.
+let rafId = 0;
+function requestFrame() {
+    if (!rafId && !document.hidden) rafId = requestAnimationFrame(gameLoop);
+}
+function wantsAnotherFrame() {
+    return !document.hidden
+        && (gs.phase === 'playing' || gs.particles.length > 0 || gs.floatTexts.length > 0);
+}
+
 function gameLoop(ts) {
+    rafId = 0;
     gs.frame++;
+    const fx = REDUCED_MOTION ? 0 : gs.frame; // frame counter for decorative pulses
 
     // Power-up lifecycle
     if (gs.phase === 'playing') {
@@ -971,19 +1016,19 @@ function gameLoop(ts) {
 
     // Food mushroom
     const f = gs.food;
-    drawMushroom(f.x*CELL+CELL/2, f.y*CELL+CELL/2, f.mush, gs.frame);
+    drawMushroom(f.x*CELL+CELL/2, f.y*CELL+CELL/2, f.mush, fx);
 
     // Power-up mushroom
     if (gs.powerup) {
         const pu = gs.powerup;
-        drawPowerupMushroom(pu.x*CELL+CELL/2, pu.y*CELL+CELL/2, pu.type, gs.frame, ts);
+        drawPowerupMushroom(pu.x*CELL+CELL/2, pu.y*CELL+CELL/2, pu.type, fx, ts);
     }
 
     if (gs.snake.length) drawSnake(progress);
     drawFloats();
     drawPowerupHUD(ts);
 
-    requestAnimationFrame(gameLoop);
+    if (wantsAnotherFrame()) requestFrame();
 }
 
 // ─── Init ────────────────────────────────────────────────────────────────────
@@ -993,7 +1038,7 @@ function init() {
     elBest.textContent = gs.best;
     canvas.setAttribute('tabindex','0');
     showOverlay('🍄 Dreamy Garden 🍄','Guide your fuzzy caterpillar and eat the mushrooms!','Start Dreaming ✨');
-    requestAnimationFrame(gameLoop);
+    requestFrame();
 }
 
 init();
