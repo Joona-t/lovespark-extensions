@@ -3,12 +3,15 @@
 
   ship.py status [item]
   ship.py metrics [item] --days N --out FILE
-  ship.py check <folder> [--previous PKG]
-  ship.py release <folder> [--previous PKG] [--staged] [--yes-publish]
+  ship.py check <folder> [--previous PKG] [--offline] [--skip-quality]
+  ship.py release <folder> [--previous PKG] [--staged] [--yes-publish] [--skip-quality]
+  ship.py evidence <folder> -- <command ...>
+  ship.py cancel <item> [--yes-publish]
   ship.py rollback <item> --to VERSION --reason TEXT [--new-version V] [--yes-publish]
 
-`release` and `rollback` are dry runs unless --yes-publish is given: they print
-exactly what would be sent and send no write request.
+`release`, `cancel` and `rollback` are dry runs unless --yes-publish is given:
+they print exactly what would be sent and send no write request. The package is
+built by tools/build/package.py (the same bytes `package.py --out` writes).
 Exit codes: 0 done, 2 held by the gate, 3 API or configuration error, 64 usage.
 See README.md.
 """
@@ -18,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -31,6 +35,7 @@ import gate  # noqa: E402
 REPO = HERE.parent.parent
 DEFAULT_REGISTRY = REPO / "tools" / "fleet-test" / "store-items.json"
 DEFAULT_STATE = HERE / "state"
+SHARED_LIB = Path("infrastructure") / "lovespark-shared-lib"   # relative to --root
 ENV_PUBLISHER = "LOVESPARK_CWS_PUBLISHER_ID"
 
 EXIT_OK, EXIT_HELD, EXIT_API, EXIT_USAGE = 0, 2, 3, 64
@@ -73,6 +78,8 @@ class Ctx:
             return None
 
     def client(self) -> cws.Client:
+        if getattr(self.args, "offline", False):
+            raise cws.AuthError("--offline: no store call made")
         if self._client is None:
             pub = self.publisher()
             if not pub:
@@ -197,8 +204,29 @@ def _previous_manifest(ctx: Ctx, it: dict) -> tuple[dict | None, str]:
     return None, "none"
 
 
+def package_for(ctx: Ctx, folder: Path, it: dict | None) -> gate.Package:
+    """The package exactly as tools/build/package.py builds it, with the
+    registry's ship_include / ship_exclude and --include / --exclude added."""
+    a = ctx.args
+    include = list((it or {}).get("ship_include") or []) + list(getattr(a, "include", None) or [])
+    exclude = list((it or {}).get("ship_exclude") or []) + list(getattr(a, "exclude", None) or [])
+    return gate.build_package(folder, include, exclude)
+
+
+def quality_ls_check(ctx: Ctx, folder: Path, it: dict) -> tuple[bool, str]:
+    if ctx.args.skip_quality:
+        why = "ls-check SKIPPED by --skip-quality: the repo's quality rules were NOT run"
+        ctx.say("!" * 72 + f"\n!!  {why}\n" + "!" * 72)
+        gate.append_jsonl(ctx.state / "skips.jsonl", {
+            "ts": _now(), "cmd": ctx.args.cmd, "folder": _rel(ctx, folder),
+            "store_id": it.get("store_id"), "skipped": "ls-check",
+            "yes_publish": bool(getattr(ctx.args, "yes_publish", False))})
+        return True, why
+    return gate.check_ls_check(folder, ctx.root / SHARED_LIB)
+
+
 def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
-    """Returns (item, manifest, results, files, zip_bytes, digest, status)."""
+    """Returns (item, manifest, results, package or None, status)."""
     results: list[tuple[str, bool, str]] = []
     if not (folder / "manifest.json").is_file():
         raise Usage(f"{folder} has no manifest.json")
@@ -207,7 +235,7 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
     ok, why = gate.check_shippable(it)
     results.append(("shippable", ok, why))
     if not ok:
-        return it, manifest, results, set(), b"", "", None
+        return it, manifest, results, None, None
 
     status = None
     try:
@@ -225,17 +253,18 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
     prev, prev_src = _previous_manifest(ctx, it)
     ok, why = gate.check_permissions(manifest, prev)
     results.append(("permissions", ok, f"{why} (previous: {prev_src})"))
-    include = list(it.get("ship_include") or []) + list(ctx.args.include or [])
-    exclude = list(it.get("ship_exclude") or []) + list(ctx.args.exclude or [])
-    (ok, why), files, _left_out = gate.check_package(folder, manifest, include, exclude)
-    results.append(("package files", ok, why))
-    zip_bytes, digest = b"", ""
-    if ok:
-        zip_bytes = gate.build_zip(folder, files)
-        digest = gate.sha256(zip_bytes)
-        results.append(("rejected hash", *gate.check_not_rejected(ctx.state, it["store_id"], digest)))
+    pkg = package_for(ctx, folder, it)
+    results.append(("package files", *gate.check_package(pkg)))
+    results.append(("secrets", *gate.check_secrets(folder, pkg)))
+    results.append(("home paths", *gate.check_home_paths(pkg)))
+    results.append(("ls-check", *quality_ls_check(ctx, folder, it)))
+    rel = it["folder"]
+    probes = gate.covering_probes(Path(ctx.args.fleet_test), rel)
+    results.append(("probe evidence", *gate.check_evidence(ctx.state, rel, probes, pkg.sha256)))
+    if pkg.sha256:
+        results.append(("rejected hash", *gate.check_not_rejected(ctx.state, it["store_id"], pkg.sha256)))
     results.append(("weekly cap", *gate.check_weekly_cap(ctx.state, it, ctx.items)))
-    return it, manifest, results, files, zip_bytes, digest, status
+    return it, manifest, results, pkg, status
 
 
 def _print_results(ctx: Ctx, results) -> bool:
@@ -248,10 +277,10 @@ def _print_results(ctx: Ctx, results) -> bool:
 
 def cmd_check(ctx: Ctx) -> int:
     folder = Path(ctx.args.folder)
-    it, manifest, results, files, zb, digest, _ = run_gate(ctx, folder, need_status=False)
+    it, manifest, results, pkg, _ = run_gate(ctx, folder, need_status=False)
     ok = _print_results(ctx, results)
-    if digest:
-        ctx.out(f"package: {len(files)} files, {len(zb)} bytes, sha256 {digest}")
+    if pkg and pkg.sha256:
+        ctx.out(f"package: {len(pkg.files)} files, {len(pkg.data)} bytes, sha256 {pkg.sha256}")
     ctx.out("GATE: " + ("PASS (nothing uploaded)" if ok else "HELD"))
     return EXIT_OK if ok else EXIT_HELD
 
@@ -260,10 +289,11 @@ def cmd_release(ctx: Ctx) -> int:
     a = ctx.args
     folder = Path(a.folder)
     live = a.yes_publish
-    it, manifest, results, files, zb, digest, status = run_gate(ctx, folder, need_status=live)
+    it, manifest, results, pkg, status = run_gate(ctx, folder, need_status=live)
     if not _print_results(ctx, results):
         ctx.out("GATE: HELD; nothing sent")
         return EXIT_HELD
+    files, zb, digest = pkg.files, pkg.data, pkg.sha256
     sid, version = it["store_id"], manifest["version"]
     publish_type = "STAGED_PUBLISH" if a.staged else "DEFAULT_PUBLISH"
     pub = ctx.publisher() or "<PUBLISHER_ID>"
@@ -284,7 +314,8 @@ def cmd_release(ctx: Ctx) -> int:
         ctx.out("DRY RUN (no --yes-publish): nothing sent. Would send, in order:")
         for line in plan:
             ctx.out("  " + line)
-        ctx.out(f"package written for inspection: state/dry-run/{dry.name}")
+        ctx.out(f"package sha256 {digest} (tools/build/package.py); written for inspection: "
+                f"state/dry-run/{dry.name}")
         return EXIT_OK
 
     c = ctx.client()
@@ -322,6 +353,102 @@ def cmd_release(ctx: Ctx) -> int:
     ctx.out(f"RELEASED {sid} {version}: publish state {pr.get('state')}, "
             f"submitted {cws.revision_state(st, 'submitted')} {v['submitted']}, "
             f"published {cws.revision_state(st, 'published')} {v['published']}")
+    return EXIT_OK
+
+
+def cmd_evidence(ctx: Ctx) -> int:
+    """Run a probe command and record its exit code against the package hash."""
+    a = ctx.args
+    folder = Path(a.folder)
+    if not (folder / "manifest.json").is_file():
+        raise Usage(f"{folder} has no manifest.json")
+    cmd = list(a.command or [])
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if not cmd:
+        raise Usage("give the command after --, e.g. evidence <folder> -- python locked.py probe_x.py")
+    it = ctx.item_for_folder(folder)
+    rel = (it or {}).get("folder") or _rel(ctx, folder)
+    probes = gate.covering_probes(Path(a.fleet_test), rel)
+    named = [s for s in probes if any(Path(arg).name == s for arg in cmd)]
+    if not named:
+        raise Usage(f"the command runs none of the probes that cover {rel} "
+                    f"({', '.join(probes) or 'none cover it'})")
+    before = package_for(ctx, folder, it)
+    if not before.sha256:
+        ctx.out("HOLD  no package can be built, so there is nothing to record a run against: "
+                + "; ".join(before.refusals))
+        return EXIT_HELD
+    cwd = Path(a.cwd) if a.cwd else Path(a.fleet_test)
+    ctx.say(f"running in {cwd.name}/: {' '.join(cmd)}")
+    try:
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        code, output = r.returncode, (r.stdout or "") + (r.stderr or "")
+    except OSError as e:
+        code, output = 127, f"could not start: {e}"
+    sys.stdout.write(output)
+    after = package_for(ctx, folder, it)
+    run = {"ts": _now(), "folder": rel, "command": cmd, "exit_code": code,
+           "counts": gate.verdict_counts(output), "package_sha256": before.sha256,
+           "manifest_version": _manifest(folder).get("version"),
+           "output_tail": output.splitlines()[-20:]}
+    if after.sha256 != before.sha256:
+        run["exit_code"] = code if code else 1
+        run["note"] = f"the folder changed during the run (package {after.sha256[:12]} after): not a pass"
+    for script in named:
+        gate.record_evidence(ctx.state, rel, script, run)
+    passed = gate.run_passed(run)
+    ctx.out(f"{'PASS' if passed else 'FAIL'} recorded for {', '.join(named)} on {rel}: exit {run['exit_code']}, "
+            f"{run['counts']}, package {before.sha256[:12]}" + (f" ({run['note']})" if "note" in run else ""))
+    return EXIT_OK if passed else EXIT_HELD
+
+
+CANCELLABLE = ("PENDING_REVIEW", "STAGED")
+
+
+def cmd_cancel(ctx: Ctx) -> int:
+    """cancelSubmission: withdraw a submission that is pending review (or staged)."""
+    a = ctx.args
+    it = ctx.item_for_ref(a.item)
+    ok, why = gate.check_shippable(it)
+    if not ok:
+        ctx.out(f"HOLD  {why}")
+        return EXIT_HELD
+    sid = it["store_id"]
+    status = None
+    try:
+        status = ctx.client().fetch_status(sid)
+    except cws.AuthError as e:
+        if a.yes_publish:
+            raise
+        ctx.say(f"fetchStatus skipped ({e}); cannot tell whether a submission is pending")
+    if status is not None:
+        state = cws.revision_state(status, "submitted")
+        if state not in CANCELLABLE:
+            ctx.out(f"HOLD  nothing to cancel: submitted revision state is {state}")
+            return EXIT_HELD
+        ctx.say(f"submitted revision: {state} {cws.revision_versions(status)['submitted']}")
+    pub = ctx.publisher() or "<PUBLISHER_ID>"
+    line = f"POST {a.base_url.rstrip('/')}/v2/publishers/{pub}/items/{sid}:cancelSubmission  (empty body)"
+    if not a.yes_publish:
+        ctx.out("DRY RUN (no --yes-publish): nothing sent. Would send:")
+        ctx.out("  " + line)
+        return EXIT_OK
+    rec = {"ts": _now(), "store_id": sid, "before": status}
+    try:
+        rec["response"] = ctx.client().cancel_submission(sid)
+        rec["status_after"] = after = ctx.client().fetch_status(sid)
+    except cws.CWSError as e:
+        rec["error"] = str(e)
+        gate.append_jsonl(ctx.state / "cancellations.jsonl", rec)
+        ctx.say(f"API error: {e}")
+        return EXIT_API
+    gate.append_jsonl(ctx.state / "cancellations.jsonl", rec)
+    state = cws.revision_state(after, "submitted")
+    if state in CANCELLABLE:
+        ctx.say(f"fetchStatus still shows the submission as {state} after cancelSubmission")
+        return EXIT_API
+    ctx.out(f"CANCELLED {sid}: submitted revision now {state}")
     return EXIT_OK
 
 
@@ -395,6 +522,7 @@ def build_parser() -> Parser:
     p.add_argument("--publisher", help=f"publisher id (else ${ENV_PUBLISHER} or registry publisher_id)")
     p.add_argument("--base-url", default=cws.API_BASE, help=argparse.SUPPRESS)
     p.add_argument("--token-url", default=cws.TOKEN_URL, help=argparse.SUPPRESS)
+    p.add_argument("--fleet-test", default=str(REPO / "tools" / "fleet-test"), help=argparse.SUPPRESS)
     sub = p.add_subparsers(dest="cmd", required=True, parser_class=Parser)
 
     s = sub.add_parser("status", help="fetchStatus for one item or all with a store id")
@@ -413,11 +541,25 @@ def build_parser() -> Parser:
                        help="ship this unreferenced file pattern (adds to registry ship_include)")
         s.add_argument("--exclude", action="append", metavar="GLOB",
                        help="leave this unreferenced pattern out (adds to registry ship_exclude)")
+        s.add_argument("--skip-quality", action="store_true",
+                       help="do not run ls-check (printed loudly and recorded in state/skips.jsonl)")
+        if name == "check":
+            s.add_argument("--offline", action="store_true",
+                           help="make no store call at all (live version from the registry)")
         if name == "release":
             s.add_argument("--staged", action="store_true", help="STAGED_PUBLISH instead of DEFAULT_PUBLISH")
             s.add_argument("--yes-publish", action="store_true", help="really send; default is a dry run")
             s.add_argument("--poll-interval", type=float, default=5.0)
             s.add_argument("--upload-timeout", type=float, default=600.0)
+
+    s = sub.add_parser("evidence", help="run a probe command, record its result against the package hash")
+    s.add_argument("folder")
+    s.add_argument("--cwd", help="where the command runs (default tools/fleet-test)")
+    s.add_argument("command", nargs=argparse.REMAINDER)
+
+    s = sub.add_parser("cancel", help="cancelSubmission (dry run unless --yes-publish)")
+    s.add_argument("item")
+    s.add_argument("--yes-publish", action="store_true")
 
     s = sub.add_parser("rollback")
     s.add_argument("item")
@@ -429,7 +571,8 @@ def build_parser() -> Parser:
 
 
 COMMANDS = {"status": cmd_status, "metrics": cmd_metrics, "check": cmd_check,
-            "release": cmd_release, "rollback": cmd_rollback}
+            "release": cmd_release, "evidence": cmd_evidence, "cancel": cmd_cancel,
+            "rollback": cmd_rollback}
 
 
 def main(argv: list[str] | None = None) -> int:

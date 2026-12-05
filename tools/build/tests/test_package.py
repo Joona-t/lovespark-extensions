@@ -181,6 +181,48 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("popup.html: mascot.png (file on disk is 'Mascot.png'", text)
 
+    def test_include_flag_adds_to_include_file(self):
+        """--include is how tools/ship passes the registry's ship_include."""
+        code, text = run([str(self.ext), "--out", str(self.root / "out"), "--include", "lib/unused.js"])
+        self.assertEqual(code, 0, text)
+        names = set(zipfile.ZipFile(self.root / "out" / "tiny-ext-1.2.3-chrome.zip").namelist())
+        self.assertIn("lib/unused.js", names)
+
+    def test_include_flag_acknowledges_computed_paths(self):
+        (self.ext / "package-include.txt").unlink()
+        s = package.scan(self.ext, ["blocked.html"])
+        self.assertEqual(package.refusals(s, ["blocked.html"]), [])
+        self.assertEqual(len(package.refusals(package.scan(self.ext))), 1)
+
+    def test_zip_bytes_equal_written_zip(self):
+        s = package.scan(self.ext)
+        self.assertEqual(package.zip_bytes(s), self.build().read_bytes())
+
+    def test_reserved_underscore_names_fail(self):
+        """Chrome refuses to load an extension with a file or folder starting with '_'
+        (only _locales is allowed); the release gate used to check this on its own."""
+        write(self.ext, "_gen/x.js", "//")
+        write(self.ext, "background.js", "importScripts('lib/stats.js', '_gen/x.js');")
+        code, text = run([str(self.ext), "--report"])
+        self.assertEqual(code, 1)
+        self.assertIn("_gen/x.js (names starting with '_' are reserved by Chrome)", text)
+
+    def test_legal_files_ship(self):
+        write(self.ext, "NOTICE", "third-party notices")
+        write(self.ext, "LICENSE-fonts.txt", "OFL")
+        write(self.ext, "docs/LICENSE", "not at the root")
+        names = set(zipfile.ZipFile(self.build()).namelist())
+        self.assertTrue({"LICENSE", "NOTICE", "LICENSE-fonts.txt"} <= names)
+        self.assertNotIn("docs/LICENSE", names)
+
+    def test_theme_images_are_reached(self):
+        m = json.loads((self.ext / "manifest.json").read_text())
+        m["theme"] = {"images": {"theme_frame": "theme/frame.png"}}
+        write(self.ext, "manifest.json", json.dumps(m))
+        write(self.ext, "theme/frame.png", PNG)
+        s = package.scan(self.ext)
+        self.assertEqual(s.included["theme/frame.png"], "manifest theme.images.theme_frame")
+
 
 if __name__ == "__main__":
     unittest.main()

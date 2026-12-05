@@ -18,6 +18,7 @@ import sys
 import tempfile
 import unittest
 import urllib.request
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -28,6 +29,7 @@ sys.path.insert(0, str(HERE))
 
 import cws  # noqa: E402
 import gate  # noqa: E402
+import package as builder  # noqa: E402  tools/build/package.py, put on sys.path by gate
 import ship  # noqa: E402
 from fake_cws import FakeCWS, Item  # noqa: E402
 
@@ -38,6 +40,22 @@ BIG1, BIG2, SMALL, SMALL2 = "a" * 32, "b" * 32, "c" * 32, "d" * 32
 
 def _keychain_forbidden(service):
     raise AssertionError("tests must never read the Keychain")
+
+
+# A stand-in for the real ls-check (no browser, no contrast audit): prints the
+# same JSON shape, fails the rule ids listed in FAKE_LS_FAIL, and records the
+# folder and LOVESPARK_SHARED_LIB it was called with.
+FAKE_LS_CHECK = """#!{python}
+import json, os, sys
+fails = [x for x in os.environ.get("FAKE_LS_FAIL", "").split(",") if x]
+with open(os.environ["FAKE_LS_LOG"], "a") as f:
+    f.write(json.dumps({{"argv": sys.argv[1:], "lib": os.environ.get("LOVESPARK_SHARED_LIB")}}) + "\\n")
+checks = [{{"id": i, "passed": False, "severity": "fail"}} for i in fails]
+checks.append({{"id": "OK-1", "passed": True, "severity": "fail"}})
+print(json.dumps({{"tool": "ls-check", "categories": {{"a11y": checks}},
+                  "summary": {{"total_pass": 1, "total_fail": len(fails), "total_warn": 0}}}}, indent=2))
+sys.exit(1 if fails else 0)
+"""
 
 
 class Base(unittest.TestCase):
@@ -76,9 +94,18 @@ class Base(unittest.TestCase):
             {"store_name": "Small Two", "store_id": SMALL2, "folder": "ext/small2",
              "store_version": "2.0.0", "users": 5},
         ]}))
+        bindir = self.tmp / "bin"
+        bindir.mkdir()
+        (bindir / "ls-check").write_text(FAKE_LS_CHECK.format(python=sys.executable))
+        (bindir / "ls-check").chmod(0o755)
+        self.ls_log = self.tmp / "ls-check-calls.jsonl"
+        self.fleet = self.tmp / "fleet-test"
+        self.fleet.mkdir()
         self.patches = [
             mock.patch.dict(os.environ, {cws.ENV_SA: self.sa_json,
-                                         ship.ENV_PUBLISHER: PUB}),
+                                         ship.ENV_PUBLISHER: PUB,
+                                         "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
+                                         "FAKE_LS_LOG": str(self.ls_log), "FAKE_LS_FAIL": ""}),
             mock.patch.object(cws, "_keychain_read", _keychain_forbidden),
             mock.patch.object(ship, "_SLEEP", lambda s: None),
         ]
@@ -133,7 +160,8 @@ class Base(unittest.TestCase):
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = ship.main(["--registry", str(self.registry), "--state-dir", str(self.state),
                               "--root", str(self.tmp), "--base-url", self.fake.base_url,
-                              "--token-url", self.fake.token_url, *argv])
+                              "--token-url", self.fake.token_url,
+                              "--fleet-test", str(self.fleet), *argv])
         return code, out.getvalue(), err.getvalue()
 
     def client(self, **kw):
@@ -390,14 +418,14 @@ class TestGate(Base):
         d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
         (d / "_metadata").mkdir()
         (d / "_metadata/verified_contents.json").write_text("{}")
-        m = json.loads((d / "manifest.json").read_text())
-        (ok, why), files, flagged = gate.check_package(d, m)
+        pkg = gate.build_package(d)
+        ok, why = gate.check_package(pkg)
         self.assertTrue(ok, why)
-        self.assertEqual(files, {"manifest.json", "_locales/en/messages.json", "LICENSE",
-                                 "icons/icon16.png", "background.js", "lib/helper.js",
-                                 "content.js", "popup.html", "popup.css", "popup.js",
-                                 "mascot.png"})
-        self.assertEqual(flagged, ["README.md", "_metadata/verified_contents.json"])
+        self.assertEqual(pkg.files, sorted({"manifest.json", "_locales/en/messages.json", "LICENSE",
+                                            "icons/icon16.png", "background.js", "lib/helper.js",
+                                            "content.js", "popup.html", "popup.css", "popup.js",
+                                            "mascot.png"}))
+        self.assertEqual([f for f, _ in pkg.left_out], ["README.md", "_metadata/verified_contents.json"])
         self.assertIn("left out: README.md", why)
 
     def test_unreferenced_file_held_not_dropped(self):
@@ -405,6 +433,7 @@ class TestGate(Base):
         d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
         (d / "css").mkdir()
         (d / "css/pink.css").write_text("*{cursor:url(x.svg)}")
+        (d / "css/x.svg").write_text("<svg/>")  # the builder follows url() in a shipped stylesheet
         code, out, _ = self.check()
         self.assertEqual(code, 2)
         self.assertIn("not reached from the manifest", out)
@@ -418,25 +447,25 @@ class TestGate(Base):
         d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
         (d / "css").mkdir()
         (d / "css/pink.css").write_text("*{}")
-        m = json.loads((d / "manifest.json").read_text())
-        (ok, _), files, _ = gate.check_package(d, m, include=["css/*.css"])
-        self.assertTrue(ok)
-        self.assertIn("css/pink.css", files)
+        pkg = gate.build_package(d, include=["css/*.css"])
+        self.assertTrue(gate.check_package(pkg)[0])
+        self.assertIn("css/pink.css", pkg.files)
+        with zipfile.ZipFile(io.BytesIO(pkg.data)) as z:
+            self.assertIn("css/pink.css", z.namelist())
 
     def test_missing_manifest_reference_held(self):
         d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
         (d / "content.js").unlink()
         code, out, _ = self.check()
         self.assertEqual(code, 2)
-        self.assertIn("missing files: content.js", out)
+        self.assertIn("content.js (missing)", out)
+        self.assertIn("tools/build/package.py refuses", out)
 
     def test_zip_is_deterministic(self):
         d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
-        m = json.loads((d / "manifest.json").read_text())
-        _, files, _ = gate.check_package(d, m)
-        a = gate.build_zip(d, files)
+        a = gate.build_package(d).sha256
         os.utime(d / "popup.js", (1, 1))
-        self.assertEqual(gate.sha256(a), gate.sha256(gate.build_zip(d, files)))
+        self.assertEqual(a, gate.build_package(d).sha256)
 
     def test_null_store_id_held(self):
         self.make_ext("ext/nullid", version="1.0.1", name="Not Yet")
@@ -670,6 +699,270 @@ class TestSecretsNeverLeak(Base):
             self.client().fetch_status(SMALL)
         self.assertTrue(any("openssl" in s for s in seen))
         self.assert_clean(*seen)
+
+
+# ========================================================= one package definition
+
+class TestOnePackageDefinition(Base):
+    """The package ship.py would upload is the package tools/build/package.py
+    writes, byte for byte."""
+
+    def builder_sha(self, folder, *extra):
+        out_dir = self.tmp / "built"
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+            code = builder.main([str(folder), "--out", str(out_dir), *extra])
+        self.assertEqual(code, 0, buf.getvalue())
+        sha = buf.getvalue().split("sha256 ")[1].split()[0]
+        return sha, next(out_dir.glob("*.zip")).read_bytes()
+
+    def dry_run_sha(self, *extra):
+        code, out, err = self.run_cli("release", str(self.tmp / "ext/small"),
+                                      "--previous", str(self.prev_manifest), *extra)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("DRY RUN", out)
+        sha = out.split("package sha256 ")[1].split()[0]
+        return sha, (self.state / "dry-run" / f"{SMALL}-1.0.6.zip").read_bytes()
+
+    def test_release_dry_run_sha_equals_package_py(self):
+        d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        sha, data = self.dry_run_sha()
+        bsha, bdata = self.builder_sha(d)
+        self.assertEqual(sha, bsha)
+        self.assertEqual(data, bdata)
+        self.assertEqual(gate.sha256(data), sha)
+
+    def test_package_include_txt_and_registry_ship_include_are_one_rule(self):
+        d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        (d / "css").mkdir()
+        (d / "css/pink.css").write_text("*{}")
+        (d / "css/blue.css").write_text("*{}")
+        (d / "package-include.txt").write_text("# loaded as css/${pack}.css\ncss/pink.css\n")
+        reg = json.loads(self.registry.read_text())
+        next(i for i in reg["items"] if i["store_id"] == SMALL)["ship_include"] = ["css/blue.css"]
+        self.registry.write_text(json.dumps(reg))
+        sha, data = self.dry_run_sha()
+        names = zipfile.ZipFile(io.BytesIO(data)).namelist()
+        self.assertIn("css/pink.css", names)   # from package-include.txt
+        self.assertIn("css/blue.css", names)   # from the registry's ship_include
+        self.assertNotIn("package-include.txt", names)
+        bsha, _ = self.builder_sha(d, "--include", "css/blue.css")
+        self.assertEqual(sha, bsha)
+
+    def test_ship_exclude_acknowledges_but_does_not_ship(self):
+        d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        (d / "art").mkdir()
+        (d / "art/source.png").write_bytes(b"\x89PNG src")
+        pkg = gate.build_package(d)
+        self.assertFalse(gate.check_package(pkg)[0])
+        self.assertEqual(pkg.unsettled, ["art/source.png"])
+        pkg = gate.build_package(d, exclude=["art/*"])
+        self.assertTrue(gate.check_package(pkg)[0])
+        self.assertNotIn("art/source.png", pkg.files)
+
+    def test_gate_has_no_package_logic_of_its_own(self):
+        for gone in ("allowed_files", "build_zip", "_manifest_refs", "DEV_ONLY"):
+            self.assertFalse(hasattr(gate, gone), gone)
+
+
+# ================================================================ ls-check
+
+class TestLsCheck(Base):
+    def check(self, *extra):
+        self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",
+                            str(self.prev_manifest), *extra)
+
+    def test_failures_hold_and_name_the_rules(self):
+        with mock.patch.dict(os.environ, {"FAKE_LS_FAIL": "A11Y-NAME,UI-THEME"}):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  ls-check: ls-check: 2 failure(s) (exit 1): A11Y-NAME, UI-THEME", out)
+
+    def test_runs_on_the_folder_with_the_repo_shared_lib(self):
+        code, out, err = self.check()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("PASS  ls-check: ls-check: 0 failures", out)
+        [call] = [json.loads(x) for x in self.ls_log.read_text().splitlines()]
+        self.assertEqual(call["argv"], [str(self.tmp / "ext/small"), "--json"])
+        self.assertEqual(call["lib"], str((self.tmp / "infrastructure/lovespark-shared-lib").resolve()))
+
+    def test_not_installed_refuses(self):
+        with mock.patch.object(gate, "LS_CHECK", "ls-check-not-installed-anywhere"):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("ls-check is not installed", out)
+        self.assertIn("--skip-quality", out)
+
+    def test_skip_quality_is_loud_and_recorded(self):
+        with mock.patch.object(gate, "LS_CHECK", "ls-check-not-installed-anywhere"):
+            code, out, err = self.check("--skip-quality")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("ls-check SKIPPED by --skip-quality", out)
+        self.assertIn("!!!!", err)
+        [rec] = [json.loads(x) for x in (self.state / "skips.jsonl").read_text().splitlines()]
+        self.assertEqual((rec["skipped"], rec["folder"], rec["cmd"]), ("ls-check", "ext/small", "check"))
+
+    def test_garbled_output_holds(self):
+        (self.tmp / "bin/ls-check").write_text(f"#!{sys.executable}\nprint('crash')\n")
+        code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("printed no JSON summary", out)
+
+
+# ========================================================== probe evidence
+
+FAKE_PROBE = """# covers FOLDER = "ext/small"
+import sys
+mode = sys.argv[1]
+if mode == "ok":
+    print("OK      thing works: fine")
+elif mode == "defect":
+    print("DEFECT  thing works: broken"); sys.exit(1)
+elif mode == "skip":
+    print("SKIP    thing works: no folder")
+elif mode == "touch":
+    open(sys.argv[2], "a").write("// changed during the run\\n"); print("OK      thing: fine")
+"""
+
+
+class TestEvidence(Base):
+    def setUp(self):
+        super().setUp()
+        (self.fleet / "probe_fake.py").write_text(FAKE_PROBE)
+        (self.fleet / "probe_other.py").write_text('EXT = "ext/big1"\n')
+        self.d = self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+
+    def evidence(self, *cmd):
+        return self.run_cli("evidence", str(self.d), "--", sys.executable, "probe_fake.py", *cmd)
+
+    def check(self):
+        return self.run_cli("check", str(self.d), "--previous", str(self.prev_manifest))
+
+    def test_covering_probes_found_by_folder_string(self):
+        self.assertEqual(gate.covering_probes(self.fleet, "ext/small"), ["probe_fake.py"])
+        (self.fleet / "probes.py").write_text('ext = REPO / "ext" / "small"\n')
+        self.assertEqual(gate.covering_probes(self.fleet, "ext/small"), ["probe_fake.py", "probes.py"])
+        self.assertEqual(gate.covering_probes(self.fleet, "ext/small2"), [])
+
+    def test_covered_folder_without_evidence_held(self):
+        code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  probe evidence: probe_fake.py: no recorded run", out)
+
+    def test_passing_run_recorded_against_package_and_accepted(self):
+        code, out, err = self.evidence("ok")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("PASS recorded for probe_fake.py", out)
+        ev = json.loads(gate.evidence_path(self.state, "ext/small").read_text())
+        run = ev["runs"]["probe_fake.py"]
+        self.assertEqual((run["exit_code"], run["passed"], run["counts"]),
+                         (0, True, {"DEFECT": 0, "OK": 1, "SKIP": 0}))
+        self.assertEqual(run["package_sha256"], gate.build_package(self.d).sha256)
+        code, out, err = self.check()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("PASS  probe evidence: recorded passing runs for this package: probe_fake.py", out)
+
+    def test_nonzero_exit_never_a_pass_and_withdraws_earlier_pass(self):
+        self.assertEqual(self.evidence("ok")[0], 0)
+        code, out, _ = self.evidence("defect")
+        self.assertEqual(code, 2)
+        self.assertIn("FAIL recorded", out)
+        run = gate.read_evidence(self.state, "ext/small")["runs"]["probe_fake.py"]
+        self.assertEqual((run["exit_code"], run["passed"]), (1, False))
+        code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("last run did not pass (exit 1", out)
+
+    def test_all_skipped_is_not_a_pass(self):
+        code, out, _ = self.evidence("skip")
+        self.assertEqual(code, 2)
+        self.assertFalse(gate.read_evidence(self.state, "ext/small")["runs"]["probe_fake.py"]["passed"])
+
+    def test_changed_folder_after_pass_held(self):
+        self.assertEqual(self.evidence("ok")[0], 0)
+        (self.d / "popup.js").write_text("const x = 2;\n")
+        code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("the folder changed since", out)
+
+    def test_folder_changed_during_run_not_a_pass(self):
+        code, out, _ = self.evidence("touch", str(self.d / "popup.js"))
+        self.assertEqual(code, 2)
+        self.assertIn("changed during the run", out)
+
+    def test_stale_pass_held(self):
+        self.assertEqual(self.evidence("ok")[0], 0)
+        later = datetime.now(timezone.utc) + gate.EVIDENCE_MAX_AGE + timedelta(hours=1)
+        ok, why = gate.check_evidence(self.state, "ext/small", ["probe_fake.py"],
+                                      gate.build_package(self.d).sha256, now=later)
+        self.assertFalse(ok)
+        self.assertIn("older than 3 days", why)
+
+    def test_command_must_run_a_covering_probe(self):
+        code, _, err = self.run_cli("evidence", str(self.d), "--", sys.executable, "-c", "print('OK x')")
+        self.assertEqual(code, 64)
+        self.assertIn("runs none of the probes that cover ext/small", err)
+        self.assertFalse(gate.evidence_path(self.state, "ext/small").exists())
+
+    def test_uncovered_folder_needs_no_evidence(self):
+        self.assertEqual(gate.check_evidence(self.state, "ext/small2", [], ""),
+                         (True, "no tools/fleet-test probe covers this folder"))
+
+
+# ================================================================== cancel
+
+class TestCancel(Base):
+    def pending(self):
+        self.fake.items[SMALL].submitted, self.fake.items[SMALL].submitted_state = ["1.0.6"], "PENDING_REVIEW"
+
+    def test_dry_run_sends_nothing(self):
+        self.pending()
+        code, out, err = self.run_cli("cancel", SMALL)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("DRY RUN", out)
+        self.assertIn(f"POST {self.fake.base_url}/v2/publishers/{PUB}/items/{SMALL}:cancelSubmission", out)
+        self.assertEqual(self.fake.writes(), [])
+
+    def test_yes_publish_cancels_and_confirms(self):
+        self.pending()
+        code, out, err = self.run_cli("cancel", "ext/small", "--yes-publish")
+        self.assertEqual(code, 0, out + err)
+        [c] = self.fake.calls("cancelSubmission")
+        self.assertEqual(c["method"], "POST")
+        self.assertIn("CANCELLED", out)
+        self.assertEqual(self.fake.items[SMALL].submitted_state, "CANCELLED")
+        [rec] = [json.loads(x) for x in (self.state / "cancellations.jsonl").read_text().splitlines()]
+        self.assertEqual(rec["store_id"], SMALL)
+
+    def test_nothing_pending_held(self):
+        code, out, _ = self.run_cli("cancel", SMALL, "--yes-publish")
+        self.assertEqual(code, 2)
+        self.assertIn("nothing to cancel", out)
+        self.assertEqual(self.fake.writes(), [])
+
+    def test_still_pending_after_cancel_is_an_error(self):
+        self.pending()
+        self.fake._cancelSubmission = lambda h, *rest: self.fake._send(h, 200, {})  # store ignores it
+        code, _, err = self.run_cli("cancel", SMALL, "--yes-publish")
+        self.assertEqual(code, 3)
+        self.assertIn("still shows the submission as PENDING_REVIEW", err)
+
+    def test_null_store_id_held(self):
+        code, out, _ = self.run_cli("cancel", "ext/nullid", "--yes-publish")
+        self.assertEqual(code, 2)
+        self.assertEqual(self.fake.requests, [])
+
+
+class TestOffline(Base):
+    def test_check_offline_makes_no_request(self):
+        self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        code, out, err = self.run_cli("check", str(self.tmp / "ext/small"), "--previous",
+                                      str(self.prev_manifest), "--offline")
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(self.fake.requests, [])
+        self.assertEqual(self.fake.token_requests, [])
+        self.assertIn("(registry)", out)
 
 
 if __name__ == "__main__":
