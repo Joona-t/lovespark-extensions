@@ -22,6 +22,18 @@
   max-width: 100%;
 }
 
+/* Ko-fi and bug buttons: side by side where both fit, wrapping (8 px apart)
+   where they do not. Added 2026-12-05: stacked, the 32 px targets made every
+   popup 26 px taller and pushed four past Chrome's 600 px popup limit. */
+.ls-footer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
 /* Shared box for the three links: a 32 px minimum target that grows if the
    label wraps, never wider than the footer. */
 .ls-suite-btn,
@@ -59,7 +71,7 @@
   background: var(--ls-pink-deep, #D63466);
   border: none;
   border-radius: 999px;
-  padding: 5px 14px;
+  padding: 5px 12px;
   text-decoration: none;
   cursor: pointer;
   transition: opacity 0.2s;
@@ -76,7 +88,7 @@
   background: transparent;
   border: 1px solid var(--ls-glass-border, rgba(255, 255, 255, 0.4));
   border-radius: 999px;
-  padding: 4px 12px;
+  padding: 4px 10px;
   text-decoration: none;
   cursor: pointer;
   transition: opacity 0.2s;
