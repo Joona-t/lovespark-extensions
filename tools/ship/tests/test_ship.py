@@ -50,10 +50,14 @@ import json, os, sys
 fails = [x for x in os.environ.get("FAKE_LS_FAIL", "").split(",") if x]
 with open(os.environ["FAKE_LS_LOG"], "a") as f:
     f.write(json.dumps({{"argv": sys.argv[1:], "lib": os.environ.get("LOVESPARK_SHARED_LIB")}}) + "\\n")
+warns = [x for x in os.environ.get("FAKE_LS_WARN", "").split(",") if x]
 checks = [{{"id": i, "passed": False, "severity": "fail"}} for i in fails]
+checks += [{{"id": i, "passed": False, "severity": "warn"}} for i in warns]
 checks.append({{"id": "OK-1", "passed": True, "severity": "fail"}})
+# Like the real tool in --json mode: warnings are reported as warnings and do
+# not change the exit code, with or without --strict.
 print(json.dumps({{"tool": "ls-check", "categories": {{"a11y": checks}},
-                  "summary": {{"total_pass": 1, "total_fail": len(fails), "total_warn": 0}}}}, indent=2))
+                  "summary": {{"total_pass": 1, "total_fail": len(fails), "total_warn": len(warns)}}}}, indent=2))
 sys.exit(1 if fails else 0)
 """
 
@@ -105,7 +109,7 @@ class Base(unittest.TestCase):
             mock.patch.dict(os.environ, {cws.ENV_SA: self.sa_json,
                                          ship.ENV_PUBLISHER: PUB,
                                          "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
-                                         "FAKE_LS_LOG": str(self.ls_log), "FAKE_LS_FAIL": ""}),
+                                         "FAKE_LS_LOG": str(self.ls_log), "FAKE_LS_FAIL": "", "FAKE_LS_WARN": ""}),
             mock.patch.object(cws, "_keychain_read", _keychain_forbidden),
             mock.patch.object(ship, "_SLEEP", lambda s: None),
         ]
@@ -779,12 +783,22 @@ class TestLsCheck(Base):
         self.assertEqual(code, 2)
         self.assertIn("HOLD  ls-check: ls-check: 2 failure(s) (exit 1): A11Y-NAME, UI-THEME", out)
 
+    def test_warnings_hold_too_the_store_gate_is_strict(self):
+        """The release rule is `ls-check --strict` (warnings are failures). On
+        2026-12-05 the gate passed folders with warnings: 15 of the 20 store folders
+        failed the strict check by hand while the gate said 0 failures."""
+        with mock.patch.dict(os.environ, {"FAKE_LS_WARN": "A11Y-LIVE,QUAL-README"}):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  ls-check: ls-check --strict: 2 failure(s)", out)
+        self.assertIn("A11Y-LIVE, QUAL-README", out)
+
     def test_runs_on_the_folder_with_the_repo_shared_lib(self):
         code, out, err = self.check()
         self.assertEqual(code, 0, out + err)
         self.assertIn("PASS  ls-check: ls-check: 0 failures", out)
         [call] = [json.loads(x) for x in self.ls_log.read_text().splitlines()]
-        self.assertEqual(call["argv"], [str(self.tmp / "ext/small"), "--json"])
+        self.assertEqual(call["argv"], [str(self.tmp / "ext/small"), "--strict", "--json"])
         self.assertEqual(call["lib"], str((self.tmp / "infrastructure/lovespark-shared-lib").resolve()))
 
     def test_not_installed_refuses(self):

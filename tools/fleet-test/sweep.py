@@ -123,6 +123,7 @@ LAYOUT_JS = r"""
     title: document.title,
     lang: de.getAttribute('lang'),
     size: [de.scrollWidth, de.scrollHeight],
+    doc_box: Math.round(de.getBoundingClientRect().height),  // the height Chrome gives a popup window (it cuts at 600)
     sideways_scroll: de.scrollWidth > de.clientWidth + 1,
     text_len: (document.body ? document.body.innerText.trim().length : 0),
     controls: els.length,
@@ -296,6 +297,7 @@ def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
         if preset:
             sw = service_worker(ctx)
             if sw:
+                time.sleep(1.0)  # let onInstalled write its defaults first, or they overwrite the preset
                 sw.evaluate("(d) => chrome.storage.local.set(d)", preset)
                 res["preset_storage"] = preset
             else:
@@ -338,7 +340,7 @@ def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
 
 
 def issue_counts(r: dict) -> dict:
-    c = {"assets": len(r.get("asset_case_errors", [])), "console": 0, "exceptions": 0, "failed_req": 0, "overlap": 0, "small": 0, "unnamed": 0, "sideways": 0, "clipped": 0, "broken_img": 0}
+    c = {"assets": len(r.get("asset_case_errors", [])), "console": 0, "exceptions": 0, "failed_req": 0, "overlap": 0, "small": 0, "unnamed": 0, "sideways": 0, "clipped": 0, "broken_img": 0, "tall_popup": 0}
     c["gate_fail"] = len((r.get("commit_gate") or {}).get("fail") or [])
     for p in r.get("pages", {}).values():
         c["console"] += len(p.get("console_errors", []))
@@ -350,6 +352,10 @@ def issue_counts(r: dict) -> dict:
         c["sideways"] += 1 if p.get("sideways_scroll") else 0
         c["clipped"] += len(p.get("clipped_text", []))
         c["broken_img"] += len(p.get("broken_images", []))
+        # A popup whose document box is over 600 px is cut by Chrome and scrolls as a
+        # whole. Counted since 2026-12-05: a library sync made every popup 26 px taller
+        # and four crossed the limit, which no other count showed.
+        c["tall_popup"] += 1 if p.get("is_popup") and (p.get("doc_box") or 0) > 600 else 0
     return c
 
 
