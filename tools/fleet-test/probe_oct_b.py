@@ -277,6 +277,69 @@ def probe_notes_markdown(base=None):
     report(name, "OK" if good else "DEFECT", json.dumps(r, ensure_ascii=False)[:200])
 
 
+def probe_notes_draft_resume(base=None):
+    """2026-12-05 (Notes 1.0.46, from open pull request 7): the popup resumed a recent
+    draft only while its index entry had no title, but every autosave writes a title
+    (the first line of the note). So after the first save a reopened popup started a
+    new empty note and the draft could only be found in the full app."""
+    name = "notes popup reopens the draft typed a moment ago"
+    ext = ext_dir("notes")
+    text = "milk and eggs\nsecond line"
+    with browser(ext) as (ctx, _):
+        page = _notes_popup(ctx)
+        if page is None:
+            report(name, "SKIP", "service worker did not start")
+            return
+        page.fill("#noteContent", text)
+        page.wait_for_timeout(1500)   # autosave runs 800 ms after the last key
+        page.close()
+        page = _notes_popup(ctx)
+        got = page.evaluate("() => document.getElementById('noteContent').value")
+        title_shown = page.evaluate("() => getComputedStyle(document.getElementById('noteTitle')).display !== 'none'")
+        # a second line typed into the reopened popup must land in the same note
+        page.fill("#noteContent", got + "\nthird line")
+        page.wait_for_timeout(1500)
+        notes = page.evaluate("""async () => {
+            const all = await chrome.storage.local.get(null);
+            const idx = Object.values(all).find(v => v && Array.isArray(v.notes));
+            return idx ? idx.notes.filter(n => !n.deletedAt).map(n => n.title) : null;
+        }""")
+        page.close()
+    detail = f"reopened popup shows {got!r}; notes in the index: {notes}; title field shown: {title_shown}"
+    good = got == text and notes is not None and len(notes) == 1 and not title_shown
+    report(name, "OK" if good else "DEFECT", detail[:240])
+
+
+def probe_notes_empty_reuse(base=None):
+    """2026-12-05 (Notes 1.0.46): the popup creates its note the moment it opens. Opened
+    and closed without typing, then opened again more than 5 minutes later, it created a
+    second empty note, and one more on every later open."""
+    name = "notes popup reuses its untouched empty note instead of adding another"
+    ext = ext_dir("notes")
+    with browser(ext) as (ctx, _):
+        page = _notes_popup(ctx)
+        if page is None:
+            report(name, "SKIP", "service worker did not start")
+            return
+        aged = page.evaluate("""async () => {
+            const all = await chrome.storage.local.get(null);
+            const key = Object.keys(all).find(k => all[k] && Array.isArray(all[k].notes));
+            if (!key || all[key].notes.length !== 1) return null;
+            all[key].notes[0].updatedAt -= 10 * 60 * 1000;
+            if (all[key].notes[0].createdAt) all[key].notes[0].createdAt -= 10 * 60 * 1000;
+            await chrome.storage.local.set({[key]: all[key]});
+            return key;
+        }""")
+        page.close()
+        if not aged:
+            report(name, "SKIP", "could not find one note in the index after the first open")
+            return
+        page = _notes_popup(ctx)
+        n = page.evaluate("""async (key) => (await chrome.storage.local.get(key))[key].notes.filter(n => !n.deletedAt).length""", aged)
+        page.close()
+    report(name, "OK" if n == 1 else "DEFECT", f"{n} note(s) in the index after opening the popup twice, 10 minutes apart, without typing")
+
+
 # ─── Aaron ────────────────────────────────────────────────────────────────────
 
 def aaron_page(doi: str) -> str:
@@ -442,6 +505,8 @@ PROBES = {
     "notes-theme-keyboard": probe_notes_theme_keyboard,
     "notes-no-sideways": probe_notes_no_sideways,
     "notes-markdown": probe_notes_markdown,
+    "notes-draft-resume": probe_notes_draft_resume,
+    "notes-empty-reuse": probe_notes_empty_reuse,
     "aaron-click": probe_aaron_click,
     "aaron-failure": probe_aaron_failure,
     "blossom-base-css": probe_blossom_base_css,
