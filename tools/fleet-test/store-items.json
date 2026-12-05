@@ -90,7 +90,9 @@
    "users": 22,
    "rating": 5,
    "status": "public",
-   "store_updated": "2026-03-06"
+   "store_updated": "2026-03-06",
+   "approved_name": "Ad Blocker for Reddit - LoveSpark",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "Flappy Waifu",
@@ -110,7 +112,9 @@
    "users": 17,
    "rating": null,
    "status": "public",
-   "store_updated": "2026-06-21"
+   "store_updated": "2026-06-21",
+   "approved_name": "Notes & Checklists - LoveSpark",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "Dreamy Garden",
@@ -130,7 +134,9 @@
    "users": 14,
    "rating": null,
    "status": "public",
-   "store_updated": "2026-03-08"
+   "store_updated": "2026-03-08",
+   "approved_name": "Dyslexia Reader & Reading Ruler - LoveSpark",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "Aaron — Public Knowledge Unblocker",
@@ -140,7 +146,9 @@
    "users": 10,
    "rating": null,
    "status": "public",
-   "store_updated": "2026-02-25"
+   "store_updated": "2026-02-25",
+   "approved_name": "Aaron - Open Access Research Paper Finder",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "Focus Blossom: Site Blocker & Digital Detox",
@@ -155,13 +163,15 @@
   {
    "store_name": "LoveSpark Link Cleaner",
    "store_id": "gijgmbdgheghjkfjcebfmmbjmajdmfao",
-   "folder": null,
+   "folder": "privacy/lovespark-link-cleaner",
    "source": "archived repo Joona-t/lovespark-link-cleaner (not in this repo yet)",
    "store_version": "1.0.0",
    "users": 9,
    "rating": null,
    "status": "public",
-   "store_updated": "2026-03-04"
+   "store_updated": "2026-03-04",
+   "approved_name": "Link Cleaner - Remove URL Tracking | LoveSpark",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "YouTube Sponsor Skip",
@@ -171,7 +181,9 @@
    "users": 5,
    "rating": 5,
    "status": "rejected",
-   "store_updated": "2026-10-02"
+   "store_updated": "2026-10-02",
+   "approved_name": "Sponsor Skip for YouTube - LoveSpark",
+   "approved_name_source": "Joona's listing table of 2026-10-02 (LISTING-UPDATES.csv), merged into the folder 2026-12-05"
   },
   {
    "store_name": "LoveSpark Popup Blocker",
