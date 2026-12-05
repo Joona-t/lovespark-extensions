@@ -111,7 +111,7 @@ safeSend({ type: 'GET_SETTINGS' }, (data) => {
 
   // ── Journal: load today's entry + past entries ──
   const entries = data.journalEntries || [];
-  const today = new Date().toISOString().split('T')[0];
+  const today = localDay();
   const todayEntry = entries.find(e => e.date === today);
   if (todayEntry) {
     document.getElementById('journalInput').value = todayEntry.text;
@@ -148,6 +148,13 @@ safeSend({ type: 'GET_SETTINGS' }, (data) => {
   }
 });
 
+// The person's local calendar day (YYYY-MM-DD), the same key the service
+// worker uses; toISOString() would give the UTC date and file entries made
+// near midnight under the wrong day.
+function localDay(d = new Date()) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
 // ── Journal save ──
 document.getElementById('journalSaveBtn').addEventListener('click', () => {
   const text = document.getElementById('journalInput').value.trim();
@@ -157,14 +164,15 @@ document.getElementById('journalSaveBtn').addEventListener('click', () => {
     return;
   }
 
-  const today = new Date().toISOString().split('T')[0];
   safeSend({
     type: 'SAVE_JOURNAL_ENTRY',
-    date: today,
+    date: localDay(),
     text: text
   }, (res) => {
     if (res && res.saved) {
-      feedback.textContent = '\u2713 Saved! +15 XP for journaling';
+      feedback.textContent = res.xpAwarded
+        ? '\u2713 Saved! +' + res.xpAwarded + ' XP for journaling today'
+        : '\u2713 Saved (today\u2019s journaling XP is already yours)';
       setTimeout(() => { feedback.textContent = ''; }, 3000);
     }
   });

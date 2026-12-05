@@ -25,12 +25,21 @@
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+    /* The popup stays within 520 px; the body scrolls instead of growing the window
+       (the content is 934 px). The body is the positioning parent, so the expand
+       button and the theme menu scroll away with the header instead of sitting on
+       top of the content. */
+    html { overflow: hidden; }
+
     body {
       font-family: 'OpenDyslexic', 'Comfortaa', cursive;
       width: 340px;
       background: linear-gradient(160deg, #fff0f7 0%, #ffe4f0 100%);
       color: #4a1a30;
+      position: relative;
+      max-height: 520px;
       overflow-x: hidden;
+      overflow-y: auto;
     }
 
     /* ── Expand button ── */
@@ -204,6 +213,8 @@
       background: rgba(255, 179, 208, 0.3);
       border-bottom: 1px solid rgba(255, 179, 208, 0.3);
     }
+    /* An odd last stat (Sober Time) takes the whole row instead of leaving an empty cell. */
+    .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
     .stat {
       background: rgba(255,255,255,0.7);
       padding: 12px 14px;
@@ -423,6 +434,7 @@
     body.theme-dark .app-desc { color: #9b7aac; }
     body.theme-dark .footer { background: rgba(26, 15, 46, 0.5); border-color: rgba(255, 110, 180, 0.13); }
     body.theme-dark .footer a { color: #ff6eb4; }
+    body.theme-dark .footer-settings { color: #ff6eb4; }
     body.theme-dark .pause-section { background: rgba(26, 15, 46, 0.5); border-color: rgba(255, 110, 180, 0.13); }
     body.theme-dark .pause-btn { background: rgba(26, 15, 46, 0.85); border-color: rgba(255, 110, 180, 0.2); color: #f0e6f6; }
     body.theme-dark .pause-btn:hover { background: rgba(26, 15, 46, 0.95); }
@@ -482,6 +494,7 @@
     body.theme-slate .app-desc { color: #9a9a9a; }
     body.theme-slate .footer { background: #252525; border-color: #4a4a4a; }
     body.theme-slate .footer a { color: #d4714e; }
+    body.theme-slate .footer-settings { color: #e08a6a; }
     body.theme-slate input:checked + .slider { background: linear-gradient(135deg, #d4714e, #e8926e); }
     body.theme-slate .pause-section { background: #252525; border-color: #4a4a4a; }
     body.theme-slate .pause-btn { background: #2d2d2d; border-color: #4a4a4a; color: #ececec; }
@@ -617,7 +630,7 @@
     body.theme-slate .res-desc { color: #9a9a9a; }
 
     /* ── Theme Dropdown ── */
-    .theme-dropdown { position: relative; display: inline-block; position: fixed; top: 8px; right: 8px; z-index: 100; }
+    .theme-dropdown { display: inline-block; position: absolute; top: 8px; right: 8px; z-index: 100; }
     .theme-dropdown-trigger { background: rgba(255,255,255,0.5); border: 1px solid rgba(255,179,208,0.4); border-radius: 10px; color: #7a3050; font-family: 'OpenDyslexic', 'Comfortaa', cursive; font-size: 11px; padding: 5px 10px; cursor: pointer; transition: border-color 0.2s, color 0.2s; backdrop-filter: blur(6px); }
     .theme-dropdown-trigger:hover { border-color: #e91e8c; color: #e91e8c; }
     .theme-dropdown-menu { display: none; position: absolute; top: calc(100% + 4px); right: 0; min-width: 140px; background: rgba(255,255,255,0.95); backdrop-filter: blur(12px); border: 1px solid rgba(255,179,208,0.4); border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); z-index: 100; padding: 6px; }
@@ -763,7 +776,7 @@
   <div class="quick-add">
     <div class="quick-add-label">✦ Quick Block</div>
     <div class="quick-add-row">
-      <input type="text" class="quick-add-input" id="quickAddInput" placeholder="domain or r/sub" style="min-width:0">
+      <input type="text" class="quick-add-input" id="quickAddInput" aria-label="Site or subreddit to block" placeholder="domain or r/sub" style="min-width:0">
       <button class="quick-add-btn" id="quickAddBtn">Block</button>
     </div>
     <div class="quick-add-feedback" id="quickAddFeedback" aria-live="polite" role="status"></div>

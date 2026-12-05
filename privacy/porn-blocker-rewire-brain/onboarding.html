@@ -68,6 +68,7 @@
     }
 
     .question {
+      display: block;
       font-size: 1rem;
       color: #7a3050;
       font-weight: 700;
@@ -139,16 +140,16 @@
 </head>
 <body>
   <div class="card">
-    <img src="mascot.png" alt="Sparky mascot" class="mascot">
+    <img src="mascot.png" alt="Sparky — LoveSpark mascot" class="mascot">
     <h1>Welcome to Your Fresh Start</h1>
     <div class="subtitle">Every journey begins with a single step.</div>
 
-    <div class="question">What is the reason you are doing this?</div>
+    <label class="question" for="inputReason">What is the reason you are doing this?</label>
     <textarea id="inputReason" placeholder="Be honest with yourself. This is private and only for you." autofocus></textarea>
 
     <button class="btn" id="btnStart">Begin Your Journey to Rewire Your Brain</button>
 
-    <div class="privacy-note">Your answer stays on your device. Nothing is sent anywhere.</div>
+    <div class="privacy-note">Your answer stays on your device (you can export or delete it in Settings). Nothing is sent anywhere.</div>
   </div>
 
   <script src="onboarding.js"></script>

@@ -475,6 +475,8 @@
       outline: none;
     }
     .bypass-reason.visible { display: block; }
+    .bypass-note { display: none; margin-top: 12px; font-size: 0.8rem; line-height: 1.5; color: #8a3060; }
+    .bypass-note.visible { display: block; }
     .bypass-reason::placeholder { color: #d0a0b8; }
 
     /* ── Quote metadata ── */
@@ -632,11 +634,11 @@
 
     <!-- Report a missed site -->
     <div class="report-section">
-      <button class="report-toggle" id="reportToggle" aria-label="Report a site that should be blocked" aria-expanded="false">🚩 Report a site that should be blocked</button>
+      <button class="report-toggle" id="reportToggle" aria-label="Note a site that should be blocked" aria-expanded="false" aria-controls="reportForm">🚩 Note a site that should be blocked</button>
       <div class="report-form" id="reportForm">
-        <input type="text" id="reportUrl" placeholder="e.g. example.com or r/subredditname">
-        <button class="report-submit" id="reportSubmit">Submit Report</button>
-        <div class="report-msg" id="reportMsg">Thanks! We've logged this for review.</div>
+        <input type="text" id="reportUrl" placeholder="e.g. example.com or r/subredditname" aria-label="Site to report">
+        <button class="report-submit" id="reportSubmit">Save to my list</button>
+        <div class="report-msg" id="reportMsg" role="status">Saved on this device only; nothing is sent anywhere. Your reported sites are listed in Settings, where you can add them to your block list.</div>
       </div>
     </div>
 
@@ -655,13 +657,14 @@
 
     <!-- Bypass with friction -->
     <div class="bypass-section">
-      <button class="dismiss" id="dismissBtn">I understand the risks, proceed anyway</button>
+      <button class="dismiss" id="dismissBtn">I still want to go there</button>
       <div class="bypass-countdown" id="bypassCountdown">
         <div class="countdown-text">Take a moment to reflect. Are you sure this is what you want right now?</div>
         <div class="countdown-timer" id="countdownTimer" aria-live="off">30</div>
         <div class="countdown-bar"><div class="countdown-fill" id="countdownFill"></div></div>
-        <input type="text" class="bypass-reason" id="bypassReason" placeholder="Why are you proceeding? (optional, for your own reflection)">
-        <button class="bypass-confirm" id="bypassConfirm">I've reflected, proceed</button>
+        <input type="text" class="bypass-reason" id="bypassReason" placeholder="Why do you want to go there? (optional, only for your own reflection)" aria-label="Why do you want to go there? (optional)">
+        <button class="bypass-confirm" id="bypassConfirm">I've reflected</button>
+        <p class="bypass-note" id="bypassNote" role="status"></p>
       </div>
     </div>
   </div>

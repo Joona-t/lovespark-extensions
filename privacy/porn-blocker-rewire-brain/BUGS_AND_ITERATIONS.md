@@ -1,5 +1,44 @@
 # Bugs & Iterations — Rewire Brain
 
+## 2026-12-05: FIX — privacy text made true, export/delete, blocks counted, honest reflection step (v2.4.8)
+
+Store audit of December 2026 (`docs/store-audit-2026-12/findings/porn-blocker-rewire-brain.md`).
+
+- **P0-1 privacy text vs code.** Root cause: PRIVACY.md and the Firefox data statement said no pages were recorded and nothing was stored, while `blockLog`, `bypassLog` and `reportedSites` held full page addresses and the journal, onboarding reason and reflection notes were kept with no way to delete them. Fix: logs keep only the host name (`hostOf` in background.js; 2.4.7 logs are reduced on worker start), reflection notes are dropped after 30 days, Settings gains "Your Data" with **Export my data (JSON)** and **Delete all my data** (`DELETE_ALL_DATA`), and PRIVACY.md, CWS-LISTING.md, README and the gecko justification now list every stored field and say plainly that websites can detect the extension while the in-page classifier exists.
+- **P0-2 (part) web-detectable pages.** `dashboard.html`, `onboarding.html` and five page scripts were web-accessible to every site. Removed from `web_accessible_resources`; `blocked.html` (needed by the redirect), `image-blur.css` and the classifier files stay until the classifier moves out of the page (the v2.5.0 plan).
+- **P1-5 network blocks never counted.** Root cause: only `content.js` sent `SITE_BLOCKED`, and rules.json redirects reach `blocked.html` before any content script runs. Fix: `blocked.js` counts the block on load (not on reload/back), `content.js` no longer sends it.
+- **P1-6 fake bypass and fake report.** "I've reflected, proceed" could not proceed (the rule matches again; network redirects carry no address) and "We've logged this for review" reported to nobody. The block page now says what happens: the reflection is noted on the device and the real way through is a timed pause from the toolbar popup; noted sites are "saved on this device only".
+- **P1-7 prefix rules.** Every `urlFilter` in rules.json and the user rules now ends with `^`, so `||reddit.com/r/anal^` no longer blocks r/analog and `||example.com^` no longer blocks example.com.au. The list itself was not changed.
+- **P1-8 pause after restart.** A pause that ended while the browser was closed stayed off forever. The worker now ends it on start (and after the onInstalled merge, which otherwise wrote the old value back) and restores a running pause's alarm.
+- **P1-10 journal.** The dashboard filed entries under the UTC date and promised "+15 XP" that no handler granted. It now sends the local day and the worker grants 15 XP for the first entry of a day.
+- **Layout and names.** Options/dashboard footers are wrapping flex rows of 32 px targets (they overlapped at 375 px); the options input rows wrap and inputs can shrink (the page was 410 px wide at 375). The journal and onboarding text areas and the report field have accessible names. Shared lib files synced to `infrastructure/lovespark-shared-lib` (75c7ca1).
+- **Wording.** The options "Bypass Friction" section described a bypass that 2.4.8 no longer has; it is now "Reflection Timer" and says what the timer does. The reflection log's empty text says "No reflections recorded".
+
+**Verified:** `tools/fleet-test/probe_games.py` porn-hosts, porn-delete, porn-count, porn-prefix, porn-detect, porn-pause, porn-journal, porn-bypass: DEFECT on the 2.4.7 code (`git archive HEAD`), OK on 2.4.8; `sweep.py` before and after; `ls-check` 0 fail.
+**Not done (larger than this pass):** P1-1 page hidden until the worker answers, P1-2/P1-3/P1-4 classifier on the page thread, permanent blur on failure, iframes and `src` changes, P1-9 list size and generation.
+**Files:** background.js, blocked.html, blocked.js, content.js, dashboard.html, dashboard.js, onboarding.html, options.html, options.js, rules.json, manifest.json, PRIVACY.md, CWS-LISTING.md, README.md, CHANGELOG.md, lib/lovespark-*.
+
+
+**Added by the coordinator before the commit (same version, 2.4.8): the popup.**
+No sweep had ever looked at this popup: it opens onboarding and closes itself until onboarding
+is done, so the sweep recorded only "could not open". With `onboardingComplete` set first
+(`tools/fleet-test/sweep.py`, `PRESET_STORAGE`), it measured 934 px tall (the rule is about
+520 px with a scrolling body; Chrome cuts a popup at 600 px), the Quick Block field had only a
+placeholder for a name, and the theme menu was `position: fixed`, so it sat on top of the
+content while scrolling. In the Dark and Slate themes the Settings link was the light theme's
+plum (#7a3050) on a dark background: 2.05:1 and 1.73:1, measured in the browser.
+Fix: `html { overflow: hidden }`, body `max-height: 520px; overflow-y: auto; position: relative`
+(the expand button and the theme menu now scroll with the header); `aria-label` on the field;
+a themed colour for the Settings link in Dark and Slate; the odd third stat (Sober Time) spans
+the row instead of leaving an empty cell. Check: `probe_games.py porn-popup`, DEFECT before
+("popup document is 934 px tall; Quick Block field has no accessible name"), OK after; the
+other eight probes OK after the change; sweep 0 issues on 9 pages; screenshots of all four
+themes, top and scrolled, looked at.
+**Measured, not fixed here:** 36 texts in this popup are below 4.5:1 across the four themes
+(Retro 10, Dark 2, Beige 21, Slate 3), mostly the accent colour used as text and the Block
+button's white label (2.34:1). The colours are hard-coded in `popup.html`, so the static
+contrast audit does not see them. They belong to the fleet contrast pass (root log, ITER-003).
+
 ## 2026-10-23: ITER — Charcoal glyph breathing orb (v2.4.7)
 
 **Change:** The pink radial-gradient disc in the "Breathe with me" box on `blocked.html` is now a charcoal glyph orb — the same charcoal-glyph-dust look as the LoveSpark hero wordmark/heart. It is a `<canvas>` that `blocked.js` (`drawGlyphOrb`) paints once: a monospace glyph grid (`.,:;-=+*#%@`), densest at the core and thinning to loose dust at the rim, over a soft charcoal radial wash so it still reads as one solid orb at 60px. Rendered at the 1.4× peak scale × devicePixelRatio so the existing CSS `breathe` keyframes keep it sharp. Seeded PRNG, so the orb is identical on every visit. Ring pulse recoloured from pink to charcoal.

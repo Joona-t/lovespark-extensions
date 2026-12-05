@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ---
 
+## [2.4.8] — 2026-12-05
+
+### Fixed
+- Privacy: logs keep only the host name of a blocked site; reflection notes are kept 30 days; Settings can export or delete all stored data; PRIVACY.md lists everything that is stored.
+- Sites blocked by the network rules now count towards the blocked counter, streak and XP.
+- Reddit and custom-domain rules match whole names (r/analog is no longer blocked by r/anal).
+- A pause that ended while the browser was closed now ends on the next start.
+- Journal entries use your local day, and the promised +15 XP is granted once a day.
+- The block page no longer offers a "proceed" that cannot proceed or a "report" that reaches no one.
+- Settings and dashboard footers no longer overlap on narrow screens; the settings page no longer scrolls sideways.
+
+### Removed
+- Dashboard, onboarding and page scripts are no longer readable by websites.
+
 ## [2.4.7] — 2026-10-23
 
 ### Changed
