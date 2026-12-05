@@ -1,48 +1,12 @@
 'use strict';
 
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  function syncExpanded() {
-    if (toggle) toggle.setAttribute('aria-expanded', String(menu.classList.contains('open')));
-  }
-  if (toggle && menu) {
-    toggle.addEventListener('click', (e) => {
-      e.stopPropagation();
-      menu.classList.toggle('open');
-      syncExpanded();
-    });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      menu.classList.remove('open');
-      syncExpanded();
-    });
-    document.addEventListener('click', () => {
-      menu.classList.remove('open');
-      syncExpanded();
-    });
-  }
-  chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
-    if (!theme && darkMode) theme = 'dark';
-    applyTheme(theme || 'retro');
-  });
-})();
+// Theme dropdown: the shared LoveSpark menu button (lib/lovespark-theme.js),
+// which adds the keyboard and ARIA behaviour. Installs from before the theme
+// menu stored a darkMode boolean instead of a theme name.
+chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
+  const migrate = !theme && darkMode ? chrome.storage.local.set({ theme: 'dark' }) : Promise.resolve();
+  migrate.then(() => LoveSparkTheme.init());
+});
 
 const MASTERY_TIERS = [
   { name: 'Novice',      icon: '\u{1F331}', totalPipes: 0 },
@@ -65,7 +29,7 @@ const CHALLENGE_POOL = [
   { type: 'score',    target: 30, desc: 'Score 30 in one run',         hearts: 100, diff: 'hard' },
   { type: 'graze',    target: 2,  desc: 'Get 2 Perfect grazes',        hearts: 90,  diff: 'hard' },
   { type: 'combo',    target: 15, desc: 'Reach a 15-combo',            hearts: 100, diff: 'hard' },
-  { type: 'medal',    target: 'Gold', desc: 'Earn Gold medal or higher',hearts: 80, diff: 'hard' },
+  { type: 'medal',    target: 1, medal: 'Gold', desc: 'Earn Gold medal or higher',hearts: 80, diff: 'hard' },
 ];
 
 const STREAK_STAMPS = ['\u{1F338}', '\u2728', '\u{1F496}', '\u2B50', '\u{1F319}', '\u{1F98B}', '\u{1F451}'];
@@ -122,7 +86,8 @@ chrome.storage.local.get(null, (data) => {
   document.getElementById('mastery-tag').textContent = mastery.icon + ' ' + mastery.name;
 
   // Waifu mood
-  const today = new Date().toISOString().slice(0, 10);
+  const d = new Date(); // local day, as the game keeps it
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const moodEl = document.getElementById('mood-text');
   if (data.lastPlayed !== today) {
     moodEl.textContent = 'Play with me? \u{1F4A4}';
