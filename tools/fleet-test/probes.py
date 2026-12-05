@@ -101,8 +101,10 @@ def probe_link_cleaner(base: str, ext: Path | None):
     """findings/lovespark-link-cleaner.md summary 1: relative links are resolved against
     the site origin instead of the page, so they point at the wrong folder afterwards."""
     name = "link-cleaner keeps relative links in their folder"
-    if ext is None or not ext.exists():
-        report(name, "SKIP", "source is not in this repo yet; pass --link-cleaner <dir>")
+    if ext is None:
+        ext = REPO / "privacy" / "lovespark-link-cleaner"
+    if not ext.exists():
+        report(name, "SKIP", f"no such folder: {ext.name}; pass --link-cleaner <dir>")
         return
     with browser(ext) as (ctx, _):
         extension_id(ctx, 8)

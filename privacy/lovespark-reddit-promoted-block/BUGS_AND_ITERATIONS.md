@@ -1,5 +1,14 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.0.31 — October 2026 package brought into git
+
+**Problem:** The bug-fixed package built on 2026-10-02 (`ad-blocker-for-reddit-lovespark-1.0.30-chrome.zip`) was made outside git and never uploaded. It carried the same version number as the repo (1.0.30) but different code, so neither the store nor git had the fix.
+**Root cause (the bug the package fixed):** `sweep(root)` only called `root.querySelectorAll(sel)`, which returns descendants. When Reddit inserts a promoted post as the added node itself (`<shreddit-ad-post>` appended directly), the observer passed that node to `sweep` and nothing matched it (audit finding P1-2).
+**From the October package:** `content.js` (the added node is matched against the new-Reddit/old-Reddit and sidebar selectors before its descendants are searched); name "Ad Blocker for Reddit - LoveSpark" and the new short description in `_locales/en`, `en_AU`, `en_GB`, `en_US`; popup `<title>`; `action.default_title`.
+**Kept from the repo:** `browser_specific_settings.gecko` in `manifest.json` (the package had no gecko block because it is a Chrome build; `scripts/build-zips.sh` strips the block from the Chrome zip and needs it for the Firefox zip). The repo had no later commits to this folder after 2026-10-02, so nothing else conflicted. `lib/` is byte-identical between the package and the repo.
+**Version:** 1.0.30 (repo and package) -> 1.0.31.
+**Verified:** `tools/fleet-test/probe_oct_b.py reddit-new reddit-old` (fixture page served at the www.reddit.com and old.reddit.com URLs; an ad element appended as the mutation root): DEFECT on the unmodified code, OK after. Sweep: see the 2026-12-05 audit report. Not verified: Reddit's current live markup (needs a live, logged-out page).
+
 ## : |2026-03-05|||Fix theme dropdown: add missing CSS styles for styled dropdown menu
 
 **Problem:** |2026-03-05|||Fix theme dropdown: add missing CSS styles for styled dropdown menu
