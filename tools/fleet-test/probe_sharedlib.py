@@ -69,7 +69,9 @@ FOOTER_JS = r"""
     pairs.push({a: a.name, b: b.name, gap: Math.max(dx, dy), overlap: ox > 1 && oy > 1});
   }
   const de = document.documentElement;
-  return {boxes, pairs, vw: innerWidth, sideways: de.scrollWidth > de.clientWidth + 1};
+  const foot = document.querySelector('.ls-footer');
+  return {boxes, pairs, vw: innerWidth, sideways: de.scrollWidth > de.clientWidth + 1,
+          footerHeight: foot ? Math.round(foot.getBoundingClientRect().height) : null};
 }
 """
 
@@ -113,7 +115,7 @@ def stage(lib: Path, tmp: Path) -> Path:
 
 
 def check_footer(browser, lib: Path):
-    sizes, problems = [], []
+    sizes, problems, heights = [], [], []
     for page_name in PAGES:
         for w in WIDTHS:
             ctx = browser.new_context(viewport={"width": w, "height": 600})
@@ -139,11 +141,19 @@ def check_footer(browser, lib: Path):
                     problems.append(f"{tag}: {p['a']} {round(p['gap'], 1)}px from {p['b']}")
             if f["sideways"]:
                 problems.append(f"{tag}: sideways scroll")
-    name = "footer targets 32px, 8px apart, no overlap (320/360)"
+            # The 32 px targets of 2026-12-05 made the footer 26 px taller in every
+            # popup (four crossed Chrome's 600 px popup limit). At 320 and 360 px the Ko-fi
+            # and bug buttons fit side by side, so the footer must not stack them.
+            heights.append(f"{tag} {f['footerHeight']} px")
+            if w in (320, 360):
+                tops = {b["name"]: b["y"] for b in f["boxes"]}
+                if abs(tops.get("ls-kofi-btn", 0) - tops.get("ls-bug-btn", 999)) > 1:
+                    problems.append(f"{tag}: Ko-fi and bug buttons stacked (footer {f['footerHeight']} px tall)")
+    name = "footer targets 32px, 8px apart, no overlap, buttons share a row (320/360)"
     if problems:
         report(name, "DEFECT", "; ".join(problems[:8]))
     else:
-        report(name, "OK", "at 320: " + ", ".join(sizes))
+        report(name, "OK", "at 320: " + ", ".join(sizes) + "; footer " + ", ".join(heights))
 
 
 def open_popup(browser, lib: Path, w: int, **ctx_args):
