@@ -8,6 +8,44 @@
 **Fix:** What was done to resolve it
 -->
 
+## 2026-12-05 — Footer targets, theme-menu keyboard and ARIA, local day, reduced motion (store audit Phase 3)
+
+**Problem:** The store audit of December 2026 (`docs/store-audit-2026-12/research.md`
+section 5, "Across the fleet"; plan Phase 3 items 2, 3 and 5) found, in a headless
+browser: the three footer links measured 120x18, 154x28 and 126x28 px (under the 32 px
+target rule); the theme menu had no `aria-haspopup`/`aria-expanded`, no keyboard path
+(Enter opened it but focus stayed on the trigger, arrow keys did nothing, Escape did
+nothing); "today" counters reset at UTC midnight because the only day helper,
+`todayStr()`, is the UTC date; and `.ls-suite-btn` kept its 0.2 s transition under
+reduced motion on pages that load the footer CSS without `lovespark-base.css`.
+
+**Root cause:** The footer links were inline text and small pills with no minimum height.
+`LoveSparkTheme.init()` only toggled a class on click; ARIA and keys were left to each
+popup, and most never added them. No local-day helper existed. The footer's own
+reduced-motion rule listed two of its three links.
+
+**Fix:** `lovespark-footer.css`: the three links are `inline-flex` boxes with
+`min-height: 32px`, `max-width: 100%` and wrapping labels (the 8 px column gap already
+separates them); its reduced-motion rule covers all three. `lovespark-theme.js`: `init()`
+adds the menu-button ARIA and the APG keyboard model, keeps `aria-expanded` in sync, closes
+on Escape (focus back to the trigger), Tab and outside click; `apply()` keeps the trigger's
+name "Change Theme: <theme>" and `aria-checked` current. `lovespark-base.css`: focused menu
+items get the hover background. `lovespark-stats.js`: new `LoveSparkDay.todayKey()` /
+`isNewLocalDay()`; `todayStr()` unchanged. `lovespark-popup.js`: `animateCount()` shows the
+final number at once under reduced motion. Every existing class, id, function and
+behaviour is kept; no extension needs a new file or tag. New `demo/` pages for the probes.
+
+**Verified:** `tools/fleet-test/probe_sharedlib.py` (headless Chromium, 320 and 360 px):
+5 DEFECT on the library from `git archive HEAD`, 5 OK on this one (footer targets and
+gaps, menu ARIA, keyboard path, reduced motion, local day at 23:30 UTC in Helsinki). The
+two consumers named in the task (Reddit Ad Blocker, Are You Cooked) were copied, given
+these files, and swept with `sweep.py`.
+
+**Not done here:** syncing into the extensions' `lib/` copies (a separate step), moving
+any extension's day counter to `LoveSparkDay`, and the mascot (this library ships none).
+
+---
+
 ## 2026-07-08 — Canonical repo shipped with no README/LICENSE/BUGS log (BUG-001 / KI-037)
 
 **Problem:** This repo — the single canonical source every extension's `lib/` directory is
