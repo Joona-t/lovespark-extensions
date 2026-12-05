@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.0.52] — 2026-12-05 — A block also holds in tabs that were already open
+
+### Fixed
+- **A site stayed usable in a tab that was already open on it** when it was blocked (from the popup or by importing a backup): the network rule only sees new page loads. At the moment a block comes on, the service worker now compares the host names of the open tabs with the block list once and sends matching tabs to the block page. Nothing is stored and tabs are not watched afterwards; the privacy policy says so.
+
 ## [1.0.51] — 2026-12-05 — Unblock friction enforced in the service worker
 
 ### Fixed

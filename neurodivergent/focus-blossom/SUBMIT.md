@@ -1,6 +1,6 @@
 # Submit: Focus Blossom: Site Blocker & Digital Detox
 
-> **Package version:** 1.0.51 · **Repo:** https://github.com/Joona-t/lovespark-extensions/tree/main/neurodivergent/focus-blossom
+> **Package version:** 1.0.52 · **Repo:** https://github.com/Joona-t/lovespark-extensions/tree/main/neurodivergent/focus-blossom
 > Everything below maps 1:1 to `CWS-LISTING.md` — no need to re-read it.
 
 ## CWS form field → source
@@ -34,7 +34,7 @@ All assets live in `~/Downloads/focus-blossom-cws-assets`.
 
 **Pre-submit checkboxes (tick during upload):**
 
-- [ ] Version is bumped (**1.0.51**)
+- [ ] Version is bumped (**1.0.52**)
 - [ ] Permissions match the per-permission justifications
 - [ ] Privacy form → every category set to **Not collected**
 - [ ] Privacy policy URL set → `https://github.com/Joona-t/lovespark-extensions/blob/main/neurodivergent/focus-blossom/PRIVACY.md`

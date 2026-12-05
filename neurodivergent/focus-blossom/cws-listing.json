@@ -15,7 +15,7 @@
     "privacy extension",
     "open source"
   ],
-  "version": "1.0.51",
+  "version": "1.0.52",
   "language": "en",
   "single_purpose": "Focus Blossom blocks user-selected websites and shows a custom \"garden growing\" page in their place, visually representing the user's focus time as a virtual flower garden.",
   "permission_justifications": {
@@ -23,7 +23,7 @@
     "alarms": "Used to run a recurring 5-minute alarm that credits focus time to each currently-blocked site and advances its garden growth stage, and an hourly alarm that advances each blocked site's daily streak once per local day.",
     "notifications": "Used to notify the user when one of their gardens advances to a new growth stage. Notifications are optional and disabled via a single toggle in Settings.",
     "declarativeNetRequest": "Used to block the user's selected websites by redirecting navigation to the extension's local blocked.html page. Rules are created and removed dynamically as the user adds or removes sites. No requests are observed, logged, or modified beyond this redirect.",
-    "host_permissions": "Required because the user chooses which arbitrary domains to block at runtime. The extension does not inject content scripts or read page content — host permission is used solely so declarativeNetRequest can redirect navigation to any user-added domain to the extension's local blocked page."
+    "host_permissions": "Required because the user chooses which arbitrary domains to block at runtime. The extension does not inject content scripts or read page content — host permission is used so declarativeNetRequest can redirect navigation to any user-added domain to the extension's local blocked page, and so the service worker can compare the host names of open tabs with the block list once, at the moment a block comes on (a tab already open on a blocked site is sent to the blocked page too). No address is stored or sent."
   },
   "data_collection": {
     "personally_identifiable_information": "not_collected",

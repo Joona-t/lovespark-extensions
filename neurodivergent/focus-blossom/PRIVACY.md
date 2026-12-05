@@ -1,6 +1,6 @@
 # Privacy Policy — Focus Blossom: Site Blocker & Digital Detox
 
-**Effective date:** 2026-12-05 · **Applies to version:** 1.0.51
+**Effective date:** 2026-12-05 · **Applies to version:** 1.0.52
 
 Focus Blossom is a free, open-source browser extension that helps you block distracting sites and grow a flower garden as a reward for staying focused. Your privacy is not a feature we bolt on — it is the foundation. This policy explains, in plain language, exactly what the extension does and does not do with your information.
 
@@ -58,7 +58,7 @@ Focus Blossom requests **`<all_urls>`** (broad host access). Here is exactly why
 **What it is NOT used for:**
 
 - It is **not** used to read, collect, log, or store your browsing history.
-- It is **not** used to monitor which pages you visit or what you do on them.
+- It is **not** used to monitor which pages you visit or what you do on them. One thing it does do, so that a block also holds in a tab that was already open on the site: at the moment a block comes on (you block a site, you import a backup, or the browser starts), the extension looks once at the addresses of your open tabs, compares their host names with your block list, in memory, and sends a matching tab to the block page. The addresses are not stored, logged or sent, and tabs are not watched after that.
 - It is **not** used to read, modify, or transmit the content of any page.
 - It is **not** used to inject ads, trackers, analytics, or any remote code.
 - It is **not** used to send anything, anywhere.

@@ -282,7 +282,50 @@ async function blockSite(rawDomain) {
 
   await chrome.storage.local.set({ gardens });
   updateBadge();
+  await redirectOpenTabs({ [domain]: { isBlocked: true } });
   return gardens[domain];
+}
+
+// --- Tabs that are already open ---
+// The network rule acts on new page requests. A tab that was already showing the site
+// when its block came on makes none, so it stayed usable until a reload. Every path that
+// turns a block on (blockSite, and syncBlockingRules for startup and backup import)
+// therefore looks at the open tabs once and sends matching ones to the block page.
+// Host access (<all_urls>) is what lets the worker read a tab's address; nothing is
+// stored. (The fix is from pull request 13 of 2026-11-03, which was never merged. Its
+// second part, a tabs.onUpdated listener, is not taken: it woke the worker on every
+// address change in every tab, and no case was found that the check below misses. Back
+// to a cached page of a site blocked meanwhile already lands on the block page.)
+function blockedDomainFor(url, gardens) {
+  let host;
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    host = u.hostname.replace(/^www\./, "");
+  } catch {
+    return null;
+  }
+  // Same matching as the rule's requestDomains: the host itself and its subdomains.
+  for (const [domain, garden] of Object.entries(gardens)) {
+    if (garden && garden.isBlocked && (host === domain || host.endsWith("." + domain))) return domain;
+  }
+  return null;
+}
+
+function blockedPageUrl(domain) {
+  return chrome.runtime.getURL(`blocked.html?domain=${encodeURIComponent(domain)}`);
+}
+
+async function redirectOpenTabs(gardens) {
+  try {
+    for (const tab of await chrome.tabs.query({})) {
+      // pendingUrl: a tab that is on its way to the site while the block comes on.
+      const domain = blockedDomainFor(tab.pendingUrl || tab.url || "", gardens);
+      if (domain) await chrome.tabs.update(tab.id, { url: blockedPageUrl(domain) }).catch(() => {});
+    }
+  } catch (e) {
+    console.warn("[Focus Blossom] could not redirect open tabs:", e);
+  }
 }
 
 async function unblockSite(domain, typed) {
@@ -445,6 +488,7 @@ async function syncBlockingRules() {
     removeRuleIds: existing.map(r => r.id),
     addRules
   });
+  await redirectOpenTabs(gardens);
 }
 
 // --- Import (validated here; the settings page only reads the file) ---
