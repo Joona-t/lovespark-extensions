@@ -32,7 +32,14 @@ import sys
 import time
 from pathlib import Path
 
-from common import REPO, browser, display_name, extension_id, fixture_server, manifest
+from common import REPO, browser, display_name, extension_id, fixture_server, manifest, service_worker
+
+# Storage an extension needs before its pages show what a user sees. Without it
+# the page under test closes itself (the Porn Blocker's popup opens onboarding and
+# closes until onboarding is done) and the sweep recorded only "could not open".
+PRESET_STORAGE = {
+    "porn-blocker-rewire-brain": {"onboardingComplete": True},
+}
 
 SKIP_DIRS = {"node_modules", "tests", "test", "docs", "screenshots", "store-assets", "store", "assets-src", "_metadata", "promo", "marketing", "cws-shots"}
 FIXTURE_PAGES = ["small.html", "article.html", "heavy.html"]
@@ -285,6 +292,14 @@ def sweep_one(ext: Path, base: str, baseline: dict, shots: Path) -> dict:
         if not ext_id:
             res["fatal"] = "extension did not load"
             return res
+        preset = PRESET_STORAGE.get(slug)
+        if preset:
+            sw = service_worker(ctx)
+            if sw:
+                sw.evaluate("(d) => chrome.storage.local.set(d)", preset)
+                res["preset_storage"] = preset
+            else:
+                res["preset_storage_error"] = "no service worker to set the preset through"
         popup = (m.get("action") or {}).get("default_popup")
         for rel in html_pages(ext)[:12]:
             is_popup = rel == popup or Path(rel).name.startswith("popup")

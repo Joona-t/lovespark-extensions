@@ -301,18 +301,28 @@
 
     /* ── Footer ── */
     .dash-footer {
-      text-align: center;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
       padding: 16px 0;
       border-top: 1px solid rgba(255, 179, 208, 0.3);
     }
     .dash-footer a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      min-width: 32px;
+      padding: 4px 10px;
+      border-radius: 10px;
       font-size: 0.72rem;
-      color: #e91e8c;
+      color: #c2185b;
       text-decoration: none;
       font-weight: 700;
     }
     .dash-footer a:hover { text-decoration: underline; }
-    .dash-footer-sep { color: #ffb3d0; margin: 0 8px; }
+    .dash-footer-sep { color: #ffb3d0; }
 
     /* ── Sobriety Timer (I Am Sober style) ── */
     .timer-section {
@@ -582,8 +592,8 @@
 
     <!-- Daily Journal -->
     <div class="journal-section" id="journalSection">
-      <div class="journal-header">📝 Daily Journal</div>
-      <textarea class="journal-textarea" id="journalInput" placeholder="How are you feeling today? What are you grateful for?"></textarea>
+      <div class="journal-header" id="journalHeading">📝 Daily Journal</div>
+      <textarea class="journal-textarea" id="journalInput" aria-labelledby="journalHeading" placeholder="How are you feeling today? What are you grateful for?"></textarea>
       <button class="journal-save-btn" id="journalSaveBtn">Save Entry</button>
       <div class="journal-feedback" id="journalFeedback" aria-live="polite" role="status"></div>
       <div class="journal-past-header" id="pastHeader" style="display:none" aria-live="polite">Recent Entries</div>
@@ -593,9 +603,9 @@
     <!-- Footer -->
     <div class="dash-footer">
       <a href="https://lovespark.love" target="_blank">🌸 LoveSpark.love</a>
-      <span class="dash-footer-sep">·</span>
+      <span class="dash-footer-sep" aria-hidden="true">·</span>
       <a href="https://ko-fi.com/joona_t" target="_blank">☕ Ko-fi</a>
-      <span class="dash-footer-sep">·</span>
+      <span class="dash-footer-sep" aria-hidden="true">·</span>
       <a href="#" id="openSettings">⚙ Settings</a>
     </div>
   </div>

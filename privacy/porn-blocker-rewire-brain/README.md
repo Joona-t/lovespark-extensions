@@ -11,7 +11,7 @@ Most porn blockers are dark-pattern-laden subscriptions that ship your browsing 
 - **125+ adult domains blocked** via Chrome's `declarativeNetRequest` (no DNS hijack)
 - **30+ NSFW subreddits filtered** (without breaking the rest of Reddit)
 - **On-device NSFW image classification** — no images leave your machine
-- **Friction-based bypass** — countdown + reflection prompt before the bypass works
+- **Reflection, not a skip button** — "I still want to go there" starts a countdown and a reflection note; the only way through is a timed pause of the shield (up to 60 minutes) from the toolbar popup
 - **Streak + XP system** with neuroscience-backed milestones (Day 7 / 14 / 30 / 60 / 90 / 180 / 365)
 - **Daily journal** with optional reminder
 - **Sobriety timer** — live ticking days/hours/minutes/seconds, I-Am-Sober style
@@ -22,7 +22,7 @@ Most porn blockers are dark-pattern-laden subscriptions that ship your browsing 
 
 - **Zero tracking.** No analytics, no telemetry, no ping-home.
 - **All processing on-device.** The NSFW classifier runs in your browser, not a server.
-- **All data local.** Streak, journal, settings — all in `chrome.storage.local`.
+- **All data local.** Streak, journal, settings, the host names of blocked sites and a 30-day reflection log — all in `chrome.storage.local`. Settings → Your Data exports or deletes all of it. See [PRIVACY.md](PRIVACY.md) for the full list.
 - **No accounts.** Not now, not ever.
 - **Open source.** Read the code yourself.
 
@@ -35,7 +35,7 @@ Most porn blockers are dark-pattern-laden subscriptions that ship your browsing 
 | Custom blocklist | Add your own domains and subreddits |
 | Image blur | On-device ML detects NSFW images on any site and blurs them permanently (no reveal) |
 | Mindful interstitial | Quote + breathing exercise + science-backed resources when you hit a blocked site |
-| Bypass with friction | 30-second countdown + reflection input before bypass works |
+| Reflection step | 30-second countdown + reflection note; no per-site skip (pause the shield to get through) |
 | Streak tracking | Compares against your best streak; restarts on relapse |
 | Daily journal | Reflect on your day; optional reminder notification |
 | Sobriety timer | Live counter of days/hours/minutes/seconds since you last reset |

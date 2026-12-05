@@ -208,7 +208,7 @@ function renderBypassLog(log) {
   if (log.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'log-empty';
-    empty.textContent = 'No bypasses recorded. Keep it up! \uD83D\uDCAA';
+    empty.textContent = 'No reflections recorded. Keep it up! \uD83D\uDCAA';
     container.appendChild(empty);
     return;
   }
@@ -329,3 +329,33 @@ function formatDate(ts) {
   const mins = d.getMinutes().toString().padStart(2, '0');
   return `${month}/${day} ${hours}:${mins}`;
 }
+
+// ═══ Your Data: export and delete ═══
+
+document.getElementById('exportData').addEventListener('click', () => {
+  safeSend({ type: 'GET_SETTINGS' }, (data) => {
+    const msg = document.getElementById('dataMsg');
+    if (!data || data.error) { msg.textContent = 'Could not read your data'; return; }
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'rewire-brain-data.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    msg.textContent = '\u2713 Saved a copy';
+    msg.classList.add('visible');
+  });
+});
+
+document.getElementById('deleteData').addEventListener('click', () => {
+  const sure = confirm('Delete all your Rewire Brain data from this browser? This removes your journal, reason, logs, '
+    + 'noted sites, personal block lists, streak and stats. It cannot be undone.');
+  if (!sure) return;
+  safeSend({ type: 'DELETE_ALL_DATA' }, (res) => {
+    const msg = document.getElementById('dataMsg');
+    if (!res || !res.deleted) { msg.textContent = 'Could not delete your data'; msg.classList.add('visible'); return; }
+    location.reload();
+  });
+});
