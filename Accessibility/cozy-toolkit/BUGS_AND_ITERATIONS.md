@@ -49,3 +49,17 @@ rotation. Add ARIA labels to preset buttons, TTS FAB, and disabled
 **Fix:** Reverted all 76 git repos to last committed state. Fixed 3 extensions (cookie-nuke, breathe, planner) that had the bug baked into commits. Added footer buttons (LoveSpark Suite, Ko-fi, Report a Bug) to all 26 missing extensions. Updated shared lib footer to make LoveSpark Suite a proper link to lovespark.love. Deployed `guard-fleet-sync.sh` — 4-gate pre-sync validator that blocks automations introducing undefined CSS variables.
 **Files:** popup.css, popup.html, lib/lovespark-footer.js, lib/lovespark-footer.css
 **Commit:** fleet-wide fix, multiple commits
+
+## 2026-12-05: Source of the live 1.1.38 brought into git
+
+**Problem:** The package live on the Chrome Web Store, "Cozy - Dyslexia Reader & Accessibility Tools" 1.1.38, was built on 2026-10-02 outside git and uploaded. This folder still held 1.1.37 under the old name "Cozy: ADHD & Dyslexia Accessibility Toolkit", with the broad cookie selectors that could hide page content and leave the page unscrollable.
+**Root cause:** The 2026-10-02 build edited a copy of the source and its edits never came back into a repository.
+**Fix:** Every file of `cozy-dyslexia-reader-accessibility-tools-1.1.38-chrome.zip` copied in with identical bytes (9 files: 8 changed, 1 new). `manifest.json` is the package's, byte for byte (version 1.1.38, no Firefox `browser_specific_settings` block: the October build kept the Firefox manifest separately).
+
+What the October build changed (read from the diffs against 1.1.37):
+1. "Hide cookie banners" no longer hides real page content: `styles/distraction-rules.css` drops the substring selectors `[class*="cookie"]`, `[id*="cookie"]`, `[class*="consent"]`, `[class*="gdpr"]`, `[id*="consent"]`, `[aria-label*="cookie" i]` for 19 named CMP containers and specific `cookie-banner`/`consent-banner`-style patterns, each excluding `html`, `body` and `main`. "Hide floating" drops `[class*="popup"]`, `[class*="newsletter"]` and `[class*="subscribe-modal"]`.
+2. Pages stay scrollable after a banner is hidden: new `content/consent-scroll.js` (`LoveSparkConsentScroll`, same file as the cookie blocker's) unlocks `html`/`body` overflow or `position: fixed` only while a recognised consent element is hidden and no other visible dialog is open, and restores the prior inline values when stopped. `DistractionAgent.js` starts it when the agent is enabled with `hideCookieBanners` on and stops it otherwise and on destroy; `service-worker.js` injects it just before `DistractionAgent.js`.
+3. Name and listing: "Cozy - Dyslexia Reader & Accessibility Tools" in the English locale, the action `default_title` and the popup, settings and guide page titles; new description without the "No data collected" claim.
+
+No later change in this repo was lost: the work captured on 2026-10-08 (commit 56714b8) is already in the package.
+**Verified:** `tools/fleet-test/package_parity.py` exits 0 (115 files, 0 not reproduced). `sweep.py` for this folder: see the 2026-12-05 audit report.
