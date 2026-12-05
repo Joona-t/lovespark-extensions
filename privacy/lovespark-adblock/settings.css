@@ -569,3 +569,19 @@ a:focus-visible,
   outline: 2px solid var(--ls-focus-ring, var(--ls-pink-accent));
   outline-offset: 2px;
 }
+
+/* ── Licence link (Filter lists and licences card) ── */
+.licence-link-row { margin-top: 10px; }
+.licence-link-row .suite-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+
+/* ── Narrow windows (phones, side panels): the header wraps instead of
+   pushing the page sideways. At 375 px the one-row header was 378 px wide. ── */
+header { flex-wrap: wrap; }
+.header-title { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  header { padding: 12px 16px; gap: 8px 12px; }
+}

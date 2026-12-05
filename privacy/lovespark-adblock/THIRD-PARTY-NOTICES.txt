@@ -1,0 +1,68 @@
+Pink Ad Blocker by LoveSpark: licences and credits
+===================================================
+
+This package holds two kinds of material under two different licences.
+
+
+1. LoveSpark's own work: MIT licence
+------------------------------------
+
+The extension's code, pages, styles, images and these four hand-written
+rule files are LoveSpark's own work under the MIT licence in the LICENSE
+file of this package:
+
+  rules-ads.json
+  rules-tracking.json
+  rules-annoyances.json
+  rules-youtube.json
+
+
+2. Rules converted from the EasyList filter lists: CC BY-SA 3.0
+---------------------------------------------------------------
+
+The MIT licence does NOT cover the following files. They are converted
+from filter lists written by The EasyList authors (https://easylist.to/).
+
+  From EasyList (https://easylist.to/easylist/easylist.txt):
+    rules-easylist.json
+    rules-easylist-extra-1.json to rules-easylist-extra-12.json
+
+  From EasyPrivacy (https://easylist.to/easylist/easyprivacy.txt):
+    rules-easyprivacy.json
+    rules-easyprivacy-extra-1.json to rules-easyprivacy-extra-20.json
+
+  From Fanboy's Annoyance List (https://easylist.to/easylist/fanboy-annoyance.txt):
+    rules-fanboy-annoyances.json
+    rules-fanboy-annoyances-extra-1.json and rules-fanboy-annoyances-extra-2.json
+
+Credit: The EasyList authors, https://easylist.to/
+
+Licence of the source lists: The EasyList authors dual-license their lists
+under the GNU General Public License version 3 or later and the Creative
+Commons Attribution-ShareAlike 3.0 Unported licence or later, and allow
+use under either one (https://easylist.to/pages/licence.html).
+
+Licence of the converted files in this package: Creative Commons
+Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0).
+Licence text: https://creativecommons.org/licenses/by-sa/3.0/legalcode
+You may share and adapt these files under that licence, including its
+attribution and share-alike terms.
+
+Changes made to the source lists:
+  - The lists were downloaded on 10 September 2026. rules-metadata.json
+    records each source file's address, download time and SHA-256.
+  - Each filter that can be written as a Chrome declarativeNetRequest
+    network rule was converted to one (block or allow rule).
+  - Filters that cannot be written that way were left out: element hiding,
+    scriptlets, and the $popup, $popunder, $csp, $redirect and $generichide
+    options, among others. rules-metadata.json counts what was left out.
+  - The rules were numbered, given priorities, and split per list into a
+    first file (22,500, 6,800 and 200 rules) and extra files of at most
+    2,500 rules each.
+
+The conversion program, scripts/build-rules.mjs, is in the extension's
+public source repository:
+https://github.com/Joona-t/lovespark-extensions/tree/main/privacy/lovespark-adblock
+
+The installed extension never downloads lists. A newer list reaches you
+only in a new version of the extension.

@@ -15,7 +15,7 @@
   <h1 class="header-title">💕 LoveSpark Ad Blocker</h1>
   <span class="header-sub">Settings</span>
   <div class="theme-dropdown" id="themeDropdown">
-      <button class="theme-dropdown-trigger" id="themeToggle" aria-haspopup="true" aria-expanded="false" aria-label="Change theme">
+      <button class="theme-dropdown-trigger" id="themeToggle" aria-haspopup="menu" aria-expanded="false" aria-label="Change theme">
         <span id="themeLabel" aria-live="polite">Retro Pink</span> ▾
       </button>
       <div class="theme-dropdown-menu" id="themeMenu">
@@ -114,6 +114,13 @@
     <input id="wl-file" type="file" accept=".txt,.json" aria-label="Whitelist file" style="display:none">
   </section>
 
+  <!-- ── Filter lists and licences ── -->
+  <section class="card">
+    <h2 class="card-title">📜 Filter lists and licences</h2>
+    <p class="setting-desc">Most block rules are converted from EasyList, EasyPrivacy and Fanboy's Annoyance List by The EasyList authors (easylist.to). The lists in this version were downloaded on 10 September 2026; a newer list arrives only with an extension update. Those rule files are shared under CC BY-SA 3.0. Our own code and hand-written rules are MIT.</p>
+    <p class="setting-desc licence-link-row"><a href="THIRD-PARTY-NOTICES.txt" class="suite-link" target="_blank" rel="noopener">Read the licences and credits</a></p>
+  </section>
+
   <!-- ── Suite links ── -->
   <section class="card suite-card">
     <h2 class="card-title">🩷 LoveSpark Suite</h2>
@@ -130,6 +137,7 @@
   <span>💕 LoveSpark Ad Blocker <span id="app-version">v1.0.0</span> — Made with love</span>
 </footer>
 
+<script src="lib/lovespark-theme.js"></script>
 <script src="settings.js"></script>
 </body>
 </html>

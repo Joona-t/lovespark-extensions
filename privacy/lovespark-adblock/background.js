@@ -138,11 +138,34 @@ chrome.runtime.onStartup.addListener(async () => {
 // track whether it has actually fired to decide which stats path to use.
 let _debugListenerFired = false;
 
+// Matched-rule records include allow matches as well as blocks (the bundled static rulesets
+// carry 1,919 allow rules, and the whitelist adds allowAllRequests rules). Only a match of a
+// bundled `block` rule is a blocked request, so both stats paths ask this before counting.
+// Block ids are read once per ruleset from the packaged JSON and cached for the worker's life.
+const blockIdsByRuleset = new Map();
+async function isBlockingMatch(rule) {
+  const resource = RULESET_RESOURCES.find(({ id }) => id === rule?.rulesetId);
+  if (!resource) return false; // Dynamic whitelist rules and unknown rulesets are never blocks.
+  if (!blockIdsByRuleset.has(resource.id)) {
+    const pending = fetch(chrome.runtime.getURL(resource.path)).then(async (response) => {
+      if (!response.ok) throw new Error(`bundled rule data unavailable: ${resource.path}`);
+      const rules = await response.json();
+      return new Set(rules.filter((r) => r.action.type === 'block').map((r) => r.id));
+    }).catch((error) => {
+      blockIdsByRuleset.delete(resource.id); // retry on the next match instead of caching a failure
+      throw error;
+    });
+    blockIdsByRuleset.set(resource.id, pending);
+  }
+  return (await blockIdsByRuleset.get(resource.id)).has(rule.ruleId);
+}
+
 // onRuleMatchedDebug only fires in unpacked/dev mode. Register it inside try/catch
 // rather than a conditional guard (see ls-check MV3-DEBUG-GUARD): the event object can be
 // absent in packed/older contexts, and accessing addListener there would throw.
 try {
-  chrome.declarativeNetRequest.onRuleMatchedDebug.addListener(async () => {
+  chrome.declarativeNetRequest.onRuleMatchedDebug.addListener(async (info) => {
+    if (!await isBlockingMatch(info.rule)) return;
     if (!_debugListenerFired) {
       _debugListenerFired = true;
       // Persist the chosen stats mode so a service-worker restart can't reopen a
@@ -182,7 +205,7 @@ async function pollMatchedRules() {
       let count = 0;
       for (const info of infos) {
         if (info.timeStamp > since) {
-          count++;
+          if (await isBlockingMatch(info.rule)) count++;
           if (info.timeStamp > maxTs) maxTs = info.timeStamp;
         }
       }
@@ -199,12 +222,23 @@ async function pollMatchedRules() {
 
 // Write stats directly to storage. No debounce — service workers can die
 // at any moment, so every write must be durable immediately.
-async function writeStats(n) {
-  const data = await chrome.storage.local.get(['adsBlockedToday', 'adsBlockedTotal']);
-  await chrome.storage.local.set({
-    adsBlockedToday: (data.adsBlockedToday || 0) + n,
-    adsBlockedTotal: (data.adsBlockedTotal || 0) + n,
+// Each write is a read-modify-write, so two overlapping writes (several debug events at once,
+// or a poll racing a debug event) would read the same old value and lose counts. The queue runs
+// them one after another; each also applies the daily reset first, so a count that lands just
+// after midnight goes to the new day instead of the old one.
+let statsWriteQueue = Promise.resolve();
+function writeStats(n) {
+  const write = statsWriteQueue.then(async () => {
+    await checkDailyReset();
+    const data = await chrome.storage.local.get(['adsBlockedToday', 'adsBlockedTotal']);
+    await chrome.storage.local.set({
+      adsBlockedToday: (data.adsBlockedToday || 0) + n,
+      adsBlockedTotal: (data.adsBlockedTotal || 0) + n,
+    });
   });
+  // A failed write must not stop later writes from running.
+  statsWriteQueue = write.catch((err) => console.warn('[LoveSpark Ad Blocker] stats write failed:', err));
+  return write;
 }
 
 async function checkDailyReset() {
