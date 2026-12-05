@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.0.43",
+  "version": "1.0.44",
   "description": "__MSG_extDescription__",
   "icons": {
     "16": "icons/icon16.png",
@@ -14,7 +14,8 @@
   "content_scripts": [
     {
       "matches": [
-        "*://*.youtube.com/*"
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*"
       ],
       "js": [
         "lib/browser-polyfill.min.js",
@@ -40,7 +41,8 @@
         "mascot.png"
       ],
       "matches": [
-        "*://*.youtube.com/*"
+        "*://www.youtube.com/*",
+        "*://m.youtube.com/*"
       ]
     }
   ],
