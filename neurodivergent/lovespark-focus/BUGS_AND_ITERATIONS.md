@@ -95,3 +95,17 @@
 **Fix:** Reverted all 76 git repos to last committed state. Fixed 3 extensions (cookie-nuke, breathe, planner) that had the bug baked into commits. Added footer buttons (LoveSpark Suite, Ko-fi, Report a Bug) to all 26 missing extensions. Updated shared lib footer to make LoveSpark Suite a proper link to lovespark.love. Deployed `guard-fleet-sync.sh` — 4-gate pre-sync validator that blocks automations introducing undefined CSS variables.
 **Files:** popup.css, popup.html, lib/lovespark-footer.js, lib/lovespark-footer.css
 **Commit:** fleet-wide fix, multiple commits
+
+## 2026-12-05: Source of the live 1.1.46 brought into git
+
+**Problem:** The package live on the Chrome Web Store, "Pomodoro Timer & Site Blocker - LoveSpark" 1.1.46, was built on 2026-10-02 outside git and uploaded. This folder still held 1.1.45 under the old names ("Pomodoro Focus Timer & ADHD Study Tool by LoveSpark", "LoveSpark Focus"), with the dead Go Back button.
+**Root cause:** The 2026-10-02 build edited a copy of the source and its edits never came back into a repository.
+**Fix:** Every file of `pomodoro-timer-site-blocker-lovespark-1.1.46-chrome.zip` copied in with identical bytes (11 files changed, none added or deleted). `manifest.json` is the package's, byte for byte (version 1.1.46, no Firefox `browser_specific_settings` block: the October build kept the Firefox manifest separately).
+
+What the October build changed (read from the diffs against 1.1.45):
+1. Blocked page Go Back button works: the inline `onclick="history.back()"` (blocked by the MV3 extension-page CSP) is replaced by `id="go-back"` in `blocked.html` and a click listener in `blocked.js`.
+2. Name: "Pomodoro Timer & Site Blocker - LoveSpark" in the English locales (en, en_AU, en_GB, en_US now identical), the action `default_title` and the titles of `popup.html`, `timer.html`, `settings.html` and `blocked.html`.
+3. Description: "Focus on work and study with a Pomodoro timer, distraction blocking, tasks and session statistics." (the emoji description is gone).
+
+Not in the live package: `PRIVACY.md` in the package still points the issues and source links at the old `Joona-t/lovespark-focus` repository; commit 24dd942 (2026-10-08) had pointed them at `Joona-t/lovespark-extensions`. Parity with the live package comes first, so the old links are back; re-apply the two link lines in the next version.
+**Verified:** `tools/fleet-test/package_parity.py` exits 0 (139 files, 0 not reproduced). `sweep.py` for this folder: see the 2026-12-05 audit report.
