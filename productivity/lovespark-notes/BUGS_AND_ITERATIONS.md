@@ -1,5 +1,15 @@
 # Bugs & Iterations — Notes & Checklists - LoveSpark
 
+## 2026-12-05 — v1.0.46 — The popup reopens the note you were writing
+
+**Problem:** Type a note in the popup, close it, open it again a moment later: an empty popup. The note was saved, but it could only be found in the full app, and what you typed next went into a second note.
+**Root cause:** `resumeOrCreate()` in `popup/popup.js` reopened the last popup note only while its index entry had no title (`!entry.title`), and every autosave writes one (`title || autoTitle(content)`, the first line). So the test was false from the first save on. Open pull request 7 (2026-10-24) had this fix and was never merged.
+**Second problem, same function:** the popup creates its note the moment it opens. Opened and closed without typing, then opened again more than 5 minutes later, it created another empty note, and one more on every later open.
+**Fix:** the last popup note is reopened when it was touched in the last 5 minutes (and is not in the trash), with a title you typed put back in the title field so the next autosave does not replace it; an untouched note (no title, no text) is reused at any age instead of adding another.
+**Not taken from pull request 7:** bundled fonts for the popup (the popup's themes name DM Mono, Lora and Press Start 2P, which have no `@font-face` in the popup and fall back to system fonts) and its sync-menu change (the sync area is hidden since 1.0.45).
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_oct_b.py`. On 1.0.45: `notes-draft-resume` DEFECT (reopened popup shows '', the index holds two notes: '' and 'milk and eggs'), `notes-empty-reuse` DEFECT (2 notes after opening the popup twice, 10 minutes apart, without typing). On 1.0.46: both OK (the reopened popup shows the text, one note), and the five earlier Notes probes still OK. Not tested: a title typed by hand coming back into the title field (read in the code only).
+**Files:** `popup/popup.js`, `manifest.json` (1.0.45 -> 1.0.46); `tools/fleet-test/probe_oct_b.py`.
+
 ## 2026-12-05 — v1.0.45 — commit gate (ls-check 0 fail), shared library 75c7ca1, popup layout
 
 **Problem:** `ls-check` failed 7 checks (the repo's commit hook refuses the folder until it prints 0 fail), and the sweep found the popup scrolling sideways at 360 px, 5 controls without an accessible name and 22 targets under 32 px.

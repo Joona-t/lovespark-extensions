@@ -63,21 +63,39 @@ async function init() {
 
 // ── Resume or Create ───────────────────────────────────────────
 
+const RESUME_WINDOW_MS = 5 * 60 * 1000;
+
 async function resumeOrCreate() {
   const storage = getStorage();
 
-  // Check for recent popup note (< 5 min, still untitled)
+  // Reopen the note this popup was writing if it was touched in the last 5 minutes, or
+  // if nothing was ever typed into it (so opening the popup and closing it again does
+  // not leave one more empty note behind each time). Never a note in the trash. The test
+  // used to be "still untitled", but every autosave writes a title (the note's first
+  // line), so after the first save a reopened popup started a new empty note instead
+  // (fixed in 1.0.46).
   if (prefs.lastPopupNoteId) {
     const index = await storage.loadIndex();
     const entry = index.notes.find(n => n.id === prefs.lastPopupNoteId);
 
-    if (entry && !entry.title && (Date.now() - entry.updatedAt < 300000)) {
-      currentNoteId = entry.id;
-      selectedCategory = entry.category;
+    if (entry && !entry.deletedAt) {
       const content = await loadNoteContent(entry.id);
-      $('noteContent').value = content;
-      renderCategoryPills();
-      return;
+      const recent = Date.now() - entry.updatedAt < RESUME_WINDOW_MS;
+      const untouched = !entry.title && !(content || '').trim();
+      if (recent || untouched) {
+        currentNoteId = entry.id;
+        selectedCategory = entry.category;
+        $('noteContent').value = content;
+        // A title the person typed (anything other than the automatic first-line title)
+        // goes back into the title field, or the next autosave would replace it.
+        if (entry.title && entry.title !== autoTitle(content)) {
+          $('noteTitle').value = entry.title;
+          $('noteTitle').style.display = '';
+          $('btnTitle').style.display = 'none';
+        }
+        renderCategoryPills();
+        return;
+      }
     }
   }
 
