@@ -1,5 +1,23 @@
 # Bugs & Iterations
 
+## 2026-12-05: FIX — mascot file-name case, badge after restart, local day, warning state across worker sleep, true privacy text (v2.1.37)
+
+Store audit of December 2026 (`docs/store-audit-2026-12/findings/are-you-cooked.md`).
+
+- **F1 mascot case.** The file was `Mascot.png`; popup.html (twice), warning.html and generate_icons.py ask for `mascot.png`. macOS and Windows open it anyway; Linux, ChromeOS and `tools/build/package.py` do not. Renamed to `mascot.png`.
+- **F4 blank badge after a restart.** `updateBadge` only ran in `tabs.onCreated`/`onRemoved`. Now `refreshBadge()` runs on every worker start, `onStartup` and `onInstalled`.
+- **F6 warning state lost when the worker sleeps.** `mildWarningDelivered` and `lastWarningTime` were globals restored asynchronously (the cooldown never). Both now live in `storage.session` and are read inside the handler.
+- **F7 UTC day.** Peak-today and mindful-today reset at UTC midnight; background and popup now use `LoveSparkDay` (local calendar day) from the shared lib.
+- **F3 privacy text.** README said "zero permissions" and "never saved"; the gecko justification said nothing is stored. Both now list the one permission and the stored values. The stale "Zero permissions" comment is gone.
+- **F13** the message handler checks `sender.id`; a failed tab count says so in the popup.
+- **Shared lib.** Synced to 75c7ca1; the popup now loads `lovespark-base.css` and `lovespark-theme.js` and uses `LoveSparkTheme.init()` (keyboard menu), keeping the legacy `darkMode` migration.
+
+**Verified:** `tools/fleet-test/probe_games.py` cooked-mascot, cooked-badge, cooked-day (DEFECT on 2.1.36 from `git archive HEAD`, OK on 2.1.37) and cooked-wake; `python3 tools/build/package.py productivity/are-you-cooked --report` exit 0; `sweep.py` before and after.
+**ls-check:** PERM-MISSING (`chrome.tabs.query` without `tabs`) is a false positive: `tabs.query` needs no permission when the URL and title are not read, which this extension never does. The rule was fixed the same day in lovespark-a11y-toolkit 0.1.6 (it now asks for `tabs` only where tab URLs or titles are read, with a test that failed first); this folder passes 36 of 36.
+**Not done:** Firefox support (`background.scripts`) is unverified; strict-mode settings/snooze (F5); store listing assets (F2); unused lib files and locales (F8, F10).
+**Files:** background.js, popup.html, popup.js, manifest.json, README.md, Mascot.png -> mascot.png, lib/lovespark-*.
+
+
 ## : |2026-03-02|||v1.2.0: Two-tier warning escalation + bug fixes 🔥
 
 **Problem:** |2026-03-02|||v1.2.0: Two-tier warning escalation + bug fixes 🔥
