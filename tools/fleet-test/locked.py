@@ -1,20 +1,62 @@
-"""Run one fleet-test script while holding a machine-wide lock, so that several
-sessions testing at once take turns (headless Chromium runs are CPU-heavy and
-timings from two at once mean nothing).
+"""Run one fleet-test script under the machine-wide test lock.
+
+Two kinds of run:
+  measuring   (the sweep, a benchmark, anything that reports a time, CPU share or
+              memory) runs ALONE: numbers taken while another browser is busy mean
+              nothing.
+  functional  (a probe that answers DEFECT / OK) may run beside other functional
+              runs, up to SLOTS at once, and never beside a measuring run.
+
+A run is measuring when its command line mentions sweep, perf, bench or cost, or when
+--exclusive is the first argument; otherwise it is functional. A measuring run that is
+waiting stops new functional runs from starting, so it cannot be starved.
 
 Usage:  python locked.py probes.py popup-blocker
         python locked.py sweep.py privacy/lovespark-adblock --out out/adblock
+        python locked.py --exclusive probe_x.py some-timing-probe
 """
 from __future__ import annotations
 
 import fcntl
 import os
+import re
 import subprocess
 import sys
 import tempfile
 
+SLOTS = 3
+MEASURING = re.compile(r"sweep|perf|bench|cost", re.I)
+
+
+def is_measuring(argv: list[str]) -> bool:
+    return any(MEASURING.search(os.path.basename(a)) for a in argv)
+
+
 if __name__ == "__main__":
-    lock_path = os.path.join(tempfile.gettempdir(), "lovespark-fleet-test.lock")
-    with open(lock_path, "w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        sys.exit(subprocess.call([sys.executable, *sys.argv[1:]]))
+    argv = sys.argv[1:]
+    exclusive = bool(argv) and argv[0] == "--exclusive"
+    if exclusive:
+        argv = argv[1:]
+    exclusive = exclusive or is_measuring(argv)
+    tmp = tempfile.gettempdir()
+    # Opened for append: an older copy of this script that is still waiting on the same
+    # file keeps working (it takes the main lock exclusively, which is still correct).
+    with open(os.path.join(tmp, "lovespark-fleet-test.gate"), "a") as gate, \
+            open(os.path.join(tmp, "lovespark-fleet-test.lock"), "a") as lock:
+        fcntl.flock(gate, fcntl.LOCK_EX)          # one at a time through the gate
+        if exclusive:
+            fcntl.flock(lock, fcntl.LOCK_EX)      # wait for every running test to end
+            fcntl.flock(gate, fcntl.LOCK_UN)
+            sys.exit(subprocess.call([sys.executable, *argv]))
+        fcntl.flock(lock, fcntl.LOCK_SH)
+        fcntl.flock(gate, fcntl.LOCK_UN)
+        slots = [open(os.path.join(tmp, f"lovespark-fleet-test.slot{i}"), "a") for i in range(SLOTS)]
+        for slot in slots:                        # a free slot if there is one
+            try:
+                fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                continue
+        else:                                     # all taken: wait for one of them
+            fcntl.flock(slots[os.getpid() % SLOTS], fcntl.LOCK_EX)
+        sys.exit(subprocess.call([sys.executable, *argv]))

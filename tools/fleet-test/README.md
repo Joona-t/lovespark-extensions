@@ -16,7 +16,7 @@ python3 -m venv .venv && .venv/bin/pip install playwright && .venv/bin/playwrigh
 | `cursor_perf.py --case ...` | CPU and memory of the cursor pack against no extension, at normal speed and with the CPU throttled; cases are interleaved inside each run |
 | `summarize.py <sweep.json>` | a readable table and notes from a sweep's JSON |
 | `package_parity.py <zip> <folder>` | does the folder reproduce a store package byte for byte (lists DIFF and MISSING files) |
-| `locked.py <script> ...` | runs a script while holding a machine-wide lock, so several sessions testing at once take turns |
+| `locked.py <script> ...` | runs a script under the machine-wide test lock. Measuring runs (the sweep, a benchmark, any command line that mentions sweep, perf, bench or cost, or `--exclusive` as first argument) run alone; functional probes run up to three at once and never beside a measuring run |
 | `store-items.json` | the store items: name, id, folder, live version, users |
 
 Rules for adding to it:
