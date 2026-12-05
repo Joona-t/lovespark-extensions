@@ -62,6 +62,25 @@ sys.exit(1 if fails else 0)
 """
 
 
+# A stand-in for the GitHub CLI: `gh pr list ... --json` prints the pull requests in
+# FAKE_GH_PRS (a JSON list of {number, title, headRefName, files}) without their
+# files, and `gh pr diff N --name-only` prints that pull request's files.
+FAKE_GH = """#!{python}
+import json, os, sys
+if os.environ.get("FAKE_GH_FAIL"):
+    sys.stderr.write("gh: could not connect\\n"); sys.exit(1)
+prs = json.loads(os.environ.get("FAKE_GH_PRS") or "[]")
+a = sys.argv[1:]
+if a[:2] == ["pr", "list"]:
+    print(json.dumps([{{k: v for k, v in p.items() if k != "files"}} for p in prs]))
+elif a[:2] == ["pr", "diff"]:
+    [pr] = [p for p in prs if str(p["number"]) == a[2]]
+    print("\\n".join(pr["files"]))
+else:
+    sys.exit(2)
+"""
+
+
 class Base(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -102,6 +121,8 @@ class Base(unittest.TestCase):
         bindir.mkdir()
         (bindir / "ls-check").write_text(FAKE_LS_CHECK.format(python=sys.executable))
         (bindir / "ls-check").chmod(0o755)
+        (bindir / "gh").write_text(FAKE_GH.format(python=sys.executable))
+        (bindir / "gh").chmod(0o755)
         self.ls_log = self.tmp / "ls-check-calls.jsonl"
         self.fleet = self.tmp / "fleet-test"
         self.fleet.mkdir()
@@ -109,7 +130,8 @@ class Base(unittest.TestCase):
             mock.patch.dict(os.environ, {cws.ENV_SA: self.sa_json,
                                          ship.ENV_PUBLISHER: PUB,
                                          "PATH": f"{bindir}{os.pathsep}{os.environ.get('PATH', '')}",
-                                         "FAKE_LS_LOG": str(self.ls_log), "FAKE_LS_FAIL": "", "FAKE_LS_WARN": ""}),
+                                         "FAKE_LS_LOG": str(self.ls_log), "FAKE_LS_FAIL": "", "FAKE_LS_WARN": "",
+                                         "FAKE_GH_PRS": "[]", "FAKE_GH_FAIL": ""}),
             mock.patch.object(cws, "_keychain_read", _keychain_forbidden),
             mock.patch.object(ship, "_SLEEP", lambda s: None),
         ]
@@ -767,6 +789,57 @@ class TestOnePackageDefinition(Base):
     def test_gate_has_no_package_logic_of_its_own(self):
         for gone in ("allowed_files", "build_zip", "_manifest_refs", "DEV_ONLY"):
             self.assertFalse(hasattr(gate, gone), gone)
+
+
+# ======================================================= open pull requests
+
+class TestOpenPullRequests(Base):
+    """On 2026-12-05 Focus Blossom 1.0.50 and 1.0.51 were built while pull request 13
+    (a fix for the same folder, open since 2026-11-03) sat unread: nothing listed open
+    pull requests. A release is held while an open pull request touches its folder."""
+    PRS = [{"number": 13, "title": "block sites in already-open tabs", "headRefName": "fix/tabs",
+            "files": ["ext/small/background.js", "ext/small/manifest.json"]},
+           {"number": 14, "title": "other folder", "headRefName": "fix/other",
+            "files": ["ext/smaller/x.js", "ext/small2/y.js"]}]
+
+    def check(self, *extra):
+        self.make_ext("ext/small", version="1.0.6", name="Small Thing - LoveSpark")
+        return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",
+                            str(self.prev_manifest), *extra)
+
+    def test_open_pull_request_on_the_folder_holds(self):
+        with mock.patch.dict(os.environ, {"FAKE_GH_PRS": json.dumps(self.PRS)}):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  open pull requests: 1 open pull request(s) touch ext/small: "
+                      "13 (block sites in already-open tabs)", out)
+        self.assertNotIn("14 (", out)
+
+    def test_none_on_the_folder_passes(self):
+        with mock.patch.dict(os.environ, {"FAKE_GH_PRS": json.dumps(self.PRS[1:])}):
+            code, out, err = self.check()
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("PASS  open pull requests: none of 1 open pull request(s) touches ext/small", out)
+
+    def test_acknowledged_pull_request_passes_and_is_recorded(self):
+        with mock.patch.dict(os.environ, {"FAKE_GH_PRS": json.dumps(self.PRS)}):
+            code, out, err = self.check("--ack-pr", "13")
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("PASS  open pull requests: 13 acknowledged with --ack-pr", out)
+        [rec] = [json.loads(x) for x in (self.state / "skips.jsonl").read_text().splitlines()]
+        self.assertEqual((rec["skipped"], rec["pull_requests"]), ("open pull requests", [13]))
+
+    def test_list_that_cannot_be_read_holds(self):
+        with mock.patch.dict(os.environ, {"FAKE_GH_FAIL": "1"}):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  open pull requests: could not be listed", out)
+
+    def test_gh_not_installed_holds(self):
+        with mock.patch.object(gate, "GH", "gh-not-installed-anywhere"):
+            code, out, _ = self.check()
+        self.assertEqual(code, 2)
+        self.assertIn("HOLD  open pull requests: could not be listed (gh is not installed)", out)
 
 
 # ================================================================ ls-check

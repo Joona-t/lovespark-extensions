@@ -411,6 +411,65 @@ def check_ls_check(folder: Path, shared_lib: Path) -> Result:
     return True, f"ls-check: 0 failures, 0 warnings ({s.get('total_pass')} pass)"
 
 
+# ------------------------------------------------ quality: open pull requests
+
+GH = "gh"
+GH_TIMEOUT = 120
+
+
+def _current_branch(root: Path) -> str | None:
+    try:
+        r = subprocess.run(["git", "-C", str(root), "rev-parse", "--abbrev-ref", "HEAD"],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return r.stdout.strip() or None if r.returncode == 0 else None
+
+
+def check_open_prs(root: Path, folder_rel: str, acknowledged=()) -> tuple[bool, str, list[int]]:
+    """No open pull request may touch the folder being released, unless it is named
+    with --ack-pr. Unmerged work on the same folder is either a fix the release would
+    ship without, or a change that will conflict with it. The pull request of the
+    branch that is checked out does not count (that is the release itself).
+    Returns (ok, why, pull requests acknowledged)."""
+    exe = shutil.which(GH)
+    if not exe:
+        return False, "could not be listed (gh is not installed)", []
+    try:
+        r = subprocess.run([exe, "pr", "list", "--state", "open", "--limit", "200",
+                            "--json", "number,title,headRefName"],
+                           capture_output=True, text=True, cwd=root, timeout=GH_TIMEOUT)
+        if r.returncode != 0:
+            return False, f"could not be listed (gh exit {r.returncode}): {(r.stderr or '').strip()[-200:]}", []
+        prs = json.loads(r.stdout or "[]")
+        here = _current_branch(root)
+        prefix = folder_rel.rstrip("/") + "/"
+        touching = []
+        for pr in prs:
+            if here and pr.get("headRefName") == here:
+                continue
+            d = subprocess.run([exe, "pr", "diff", str(pr["number"]), "--name-only"],
+                               capture_output=True, text=True, cwd=root, timeout=GH_TIMEOUT)
+            if d.returncode != 0:
+                return False, (f"could not be listed (gh pr diff {pr['number']} exit {d.returncode}): "
+                               f"{(d.stderr or '').strip()[-200:]}"), []
+            if any(line.strip().startswith(prefix) for line in d.stdout.splitlines()):
+                touching.append(pr)
+    except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError) as e:
+        return False, f"could not be listed ({type(e).__name__}: {e})", []
+    ack = {int(n) for n in acknowledged}
+    held = [pr for pr in touching if int(pr["number"]) not in ack]
+    acked = sorted(int(pr["number"]) for pr in touching if int(pr["number"]) in ack)
+    if held:
+        names = "; ".join(f"{pr['number']} ({str(pr.get('title', ''))[:60]})" for pr in held)
+        return False, (f"{len(held)} open pull request(s) touch {folder_rel}: {names}. Merge, port or close "
+                       f"them first, or pass --ack-pr <number> for each (recorded)"), acked
+    if acked:
+        return True, (f"{', '.join(map(str, acked))} acknowledged with --ack-pr; no other open pull request "
+                      f"touches {folder_rel}"), acked
+    return True, f"none of {len(prs)} open pull request(s) touches {folder_rel}", []
+
+
 # ------------------------------------------------- quality: recorded probe runs
 
 EVIDENCE_MAX_AGE = timedelta(days=3)

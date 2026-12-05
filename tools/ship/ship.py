@@ -3,8 +3,8 @@
 
   ship.py status [item]
   ship.py metrics [item] --days N --out FILE
-  ship.py check <folder> [--previous PKG] [--offline] [--skip-quality]
-  ship.py release <folder> [--previous PKG] [--staged] [--yes-publish] [--skip-quality]
+  ship.py check <folder> [--previous PKG] [--offline] [--skip-quality] [--ack-pr N]
+  ship.py release <folder> [--previous PKG] [--staged] [--yes-publish] [--skip-quality] [--ack-pr N]
   ship.py evidence <folder> -- <command ...>
   ship.py cancel <item> [--yes-publish]
   ship.py rollback <item> --to VERSION --reason TEXT [--new-version V] [--yes-publish]
@@ -259,6 +259,16 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
     results.append(("home paths", *gate.check_home_paths(pkg)))
     results.append(("ls-check", *quality_ls_check(ctx, folder, it)))
     rel = it["folder"]
+    if getattr(ctx.args, "offline", False):
+        ok, why, acked = True, "not read (offline)", []   # `check --offline` only; a release is never offline
+    else:
+        ok, why, acked = gate.check_open_prs(ctx.root, rel, getattr(ctx.args, "ack_pr", None) or [])
+    if acked:
+        ctx.say(f"!!  open pull request(s) {acked} touch {rel} and were acknowledged with --ack-pr")
+        gate.append_jsonl(ctx.state / "skips.jsonl", {
+            "ts": _now(), "cmd": ctx.args.cmd, "folder": rel, "store_id": it.get("store_id"),
+            "skipped": "open pull requests", "pull_requests": acked})
+    results.append(("open pull requests", ok, why))
     probes = gate.covering_probes(Path(ctx.args.fleet_test), rel)
     results.append(("probe evidence", *gate.check_evidence(ctx.state, rel, probes, pkg.sha256)))
     if pkg.sha256:
@@ -543,6 +553,9 @@ def build_parser() -> Parser:
                        help="leave this unreferenced pattern out (adds to registry ship_exclude)")
         s.add_argument("--skip-quality", action="store_true",
                        help="do not run ls-check (printed loudly and recorded in state/skips.jsonl)")
+        s.add_argument("--ack-pr", action="append", type=int, metavar="NUMBER",
+                       help="release although this open pull request touches the folder "
+                            "(recorded in state/skips.jsonl)")
         if name == "check":
             s.add_argument("--offline", action="store_true",
                            help="make no store call at all (live version from the registry)")

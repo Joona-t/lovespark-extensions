@@ -7,7 +7,7 @@ Two kinds of run:
               run beside other functional runs, up to SLOTS at once, and never beside
               a measuring run.
 
-A run is measuring when its command line mentions perf, bench or cost, or when
+A run is measuring when its script's name mentions perf, bench or cost, or when
 --exclusive is the first argument; otherwise it is functional. A measuring run that is
 waiting stops new functional runs from starting, so it cannot be starved.
 
@@ -39,7 +39,18 @@ MEASURING = re.compile(r"perf|bench|cost", re.I)
 
 
 def is_measuring(argv: list[str]) -> bool:
-    return any(MEASURING.search(os.path.basename(a)) for a in argv)
+    """By the script's name only. Until 2026-12-05 every argument was searched, so a
+    sweep that named the folder lovespark-hyperfocus-guard ("perf") ran as a measuring
+    run and held every probe behind it for a quarter of an hour.
+
+    >>> is_measuring(["cursor_perf.py", "--runs", "5"])
+    True
+    >>> is_measuring(["sweep.py", "neurodivergent/lovespark-hyperfocus-guard"])
+    False
+    >>> is_measuring([])
+    False
+    """
+    return bool(argv) and bool(MEASURING.search(os.path.basename(argv[0])))
 
 
 def run(argv: list[str]) -> int:
