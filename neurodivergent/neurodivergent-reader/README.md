@@ -1,4 +1,6 @@
-# Neurodivergent Reader by LoveSpark
+# Dyslexia Reader & Reading Ruler - LoveSpark
+
+(Formerly "Neurodivergent Reader by LoveSpark"; renamed in 1.0.35.)
 
 Improve reading focus with dyslexia fonts, reading rulers, paragraph focus, and distraction removal. Built for ADHD, dyslexia & autism.
 

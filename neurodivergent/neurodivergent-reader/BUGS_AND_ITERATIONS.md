@@ -1,5 +1,21 @@
 # Bugs & Iterations
 
+## 2026-12-05: 1.0.36, the 1.0.35 package of 2026-10-02 brought into git (consent selectors, scroll recovery, name)
+
+**Problem:** the bug-fixed 1.0.35 package (`dyslexia-reader-reading-ruler-lovespark-1.0.35-chrome.zip`) was built outside git on 2026-10-02 and never uploaded, so the repo still had two real defects of the "Hide cookie banners" switch:
+1. it hid ordinary page parts: `[class*="cookie"]`, `[id*="cookie"]`, `[class*="consent"]`, `[id*="consent"]`, `[class*="gdpr"]` and, under "hide floating", `[class*="popup"]`, `[class*="newsletter"]` match any element whose class or id merely contains the word, including `<body class="cookie-consent-given">` (the whole page went blank), a `<main class="consent-aware">`, a `cookie-recipe` article or a `popup-gallery`;
+2. a page whose consent banner had locked scrolling (`overflow: hidden` on `html`/`body`, released only when the banner is answered) stayed frozen once the extension hid the banner.
+
+**Root cause:** substring attribute selectors in `styles/distraction-rules.css`; nothing undid the site's scroll lock when the banner it belongs to was hidden.
+
+**Fix (taken from the package unchanged):** `styles/distraction-rules.css` now names the known consent-manager containers (Cookiebot, OneTrust, Quantcast, Didomi, iubenda, Cookie Consent, Complianz, CookieScript) and specific "cookie-banner"/"cookie-notice"/"consent-dialog"-style names, each with `:not(html):not(body):not(main)`; the generic popup/newsletter selectors are dropped. New `content/consent-scroll.js` (injected before `DistractionAgent.js`) sets `overflow-y: auto` (and `position: static` for a fixed-position lock) on `html`/`body` only while a recognised consent container is hidden and no other dialog is open, and restores exactly its own changes when the switch is turned off. Also from the package: English store name "Dyslexia Reader & Reading Ruler - LoveSpark", new description, toolbar and page titles.
+
+**Merge notes:** started from the package's version of every differing file. Kept from the repo: `PRIVACY.md` (its links were moved to the monorepo on 2026-10-08; the package still had the old repository links) and the `browser_specific_settings.gecko` block of `manifest.json` (the package is a Chrome-only build that drops it; Chrome reports no warning for it). The package's `lib/lovespark-*` files are identical to the repo's. Version 1.0.36: next patch above the package's 1.0.35 (repo had 1.0.34).
+
+**Verified:** headless Chromium, `tools/fleet-test/probe_oct_c.py ndr`. On the code from `git archive HEAD` (1.0.34): `DEFECT ndr-content-visible: ordinary parts hidden with the banner: body display none, hidden ['main', 'recipe', 'gallery', 'text']` and `DEFECT ndr-scroll-restored: ... scrollY 0 after an 800 px wheel scroll, body overflow-y hidden`. On 1.0.36 both OK (`scrollY 800, body overflow-y auto`). Sweep: loads, 0 manifest errors, 0 install warnings, 0 runtime errors, 0 console errors; `ls-check .` 38 pass, 0 fail.
+
+**Files:** `styles/distraction-rules.css`, `content/consent-scroll.js` (new), `content/agents/DistractionAgent.js`, `service-worker.js`, `manifest.json`, `_locales/en*/messages.json` (4), `popup/popup.html`, `settings/settings.html`, `CHANGELOG.md`, `README.md`, `PRIVACY.md` (name only).
+
 ## BUG-006: |2026-07-09|||fix: Lexend/Atkinson woff2 fonts not web-accessible + use_dynamic_url blocks all page-context font loads
 
 **Problem:** Toggling the Lexend or Atkinson Hyperlegible font override applied the
