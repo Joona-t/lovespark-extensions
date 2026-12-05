@@ -1,85 +1,103 @@
 /* LoveSpark Popup Blocker — content-styles.css
    Injected at document_start on ALL pages.
    Hides common ad containers without breaking legitimate content.
-*/
 
-/* ── Google AdSense ──────────────────────────────────────────────────────── */
-ins.adsbygoogle,
-ins.adsbygoogle[data-ad-status],
-ins.adsbygoogle[data-ad-status="filled"],
-.adsbygoogle-noablate { display: none !important; }
+   Two rules keep it from hiding ordinary page parts (1.0.4, 2026-12-05):
+   1. Class names are matched as whole words, never as a substring anywhere in
+      the attribute. [class*="ad-container"] also matched "thread-container",
+      "read-container" and "head-wrapper"; [class*="content-ad"] matched
+      "content-admin". Now a pattern matches only a class that IS the word or
+      STARTS with it: [class^="x"] (first class) or [class*=" x"] (a later
+      class). Patterns that end in "ad" also need the word to end there or go
+      on with "-" so "native-ad" does not match "native-address".
+   2. Every rule sits under html:not([data-lovespark-popup-off]). The isolated
+      content script (content-general.js) sets that attribute while the popup's
+      switch is on "Disabled", so turning the blocker off shows everything again. */
 
-/* ── Google Ad Manager / DFP ─────────────────────────────────────────────── */
-[id^="google_ads_iframe"],
-[id^="div-gpt-ad"],
-[id^="gpt_ad"],
-[id^="ad-slot-"],
-iframe[id^="google_ads_"],
-div[id^="google_ads_"] { display: none !important; }
+/* ── Google AdSense, Google Ad Manager / DFP ─────────────────────────────── */
+html:not([data-lovespark-popup-off]) :is(
+  ins.adsbygoogle,
+  .adsbygoogle-noablate,
+  [id^="google_ads_iframe"],
+  [id^="div-gpt-ad"],
+  [id^="gpt_ad"],
+  [id^="ad-slot-"],
+  iframe[id^="google_ads_"],
+  div[id^="google_ads_"]
+) { display: none !important; }
 
-/* ── Common ad container class patterns ─────────────────────────────────── */
-/* Using :not() guards to avoid false positives on "address", "add", "upload" */
-[class*="ad-container" i]:not([class*="upload" i]):not([class*="address" i]):not([class*="download" i]):not([class*="add-" i]):not([class*="-add" i]),
-[class*="ad-wrapper" i]:not([class*="upload" i]):not([class*="address" i]),
-[class*="ad-banner" i]:not([class*="upload" i]),
-[class*="ad-slot" i]:not([class*="upload" i]):not([class*="payload" i]),
-[class*="ad-unit" i]:not([class*="upload" i]),
-[class*="ad-block" i]:not([class*="upload" i]):not([class*="adblock-notice" i]),
-[class*="advert-" i],
-[class*="-advert" i],
-[class*="advertisement" i]:not([class*="no-advertisement" i]),
-[class*="advertising" i]:not([class*="no-advertising" i]) { display: none !important; }
+/* ── Common ad container classes (whole-word starts only) ────────────────── */
+html:not([data-lovespark-popup-off]) :is(
+  [class^="ad-container" i], [class*=" ad-container" i],
+  [class^="ad-wrapper" i], [class*=" ad-wrapper" i],
+  [class^="ad-banner" i], [class*=" ad-banner" i],
+  [class^="ad-slot" i], [class*=" ad-slot" i],
+  [class^="ad-unit" i], [class*=" ad-unit" i],
+  [class^="ad-block" i], [class*=" ad-block" i],
+  [class^="advert-" i], [class*=" advert-" i],
+  [class$="-advert" i], [class*="-advert " i], [class*="-advert-" i],
+  [class^="advertisement" i], [class*=" advertisement" i],
+  [class^="advertising" i], [class*=" advertising" i]
+) { display: none !important; }
 
 /* ── Sponsored / promoted content ───────────────────────────────────────── */
-[class*="sponsored-content" i],
-[class*="sponsored-post" i],
-[class*="sponsored-article" i],
-[class*="promoted-content" i],
-[class*="promoted-post" i],
-[aria-label="Sponsored"],
-[aria-label="sponsored"],
-[data-ad="true"],
-[data-advertisement="true"] { display: none !important; }
+html:not([data-lovespark-popup-off]) :is(
+  [class^="sponsored-content" i], [class*=" sponsored-content" i],
+  [class^="sponsored-post" i], [class*=" sponsored-post" i],
+  [class^="sponsored-article" i], [class*=" sponsored-article" i],
+  [class^="promoted-content" i], [class*=" promoted-content" i],
+  [class^="promoted-post" i], [class*=" promoted-post" i],
+  [aria-label="Sponsored" i],
+  [data-ad="true"],
+  [data-advertisement="true"]
+) { display: none !important; }
 
 /* ── Third-party ad iframes ─────────────────────────────────────────────── */
-iframe[src*="doubleclick.net"],
-iframe[src*="googlesyndication.com"],
-iframe[src*="googleadservices.com"],
-iframe[src*="adnxs.com"],
-iframe[src*="rubiconproject.com"],
-iframe[src*="openx.net"],
-iframe[src*="pubmatic.com"],
-iframe[src*="casalemedia.com"],
-iframe[src*="criteo.com"],
-iframe[src*="taboola.com"],
-iframe[src*="outbrain.com"],
-iframe[src*="revcontent.com"],
-iframe[src*="mgid.com"],
-iframe[src*="popads.net"],
-iframe[src*="exoclick.com"],
-iframe[src*="adsterra.com"],
-iframe[id^="google_ads_"],
-iframe[name^="google_ads_"] { display: none !important; }
+html:not([data-lovespark-popup-off]) :is(
+  iframe[src*="doubleclick.net"],
+  iframe[src*="googlesyndication.com"],
+  iframe[src*="googleadservices.com"],
+  iframe[src*="adnxs.com"],
+  iframe[src*="rubiconproject.com"],
+  iframe[src*="openx.net"],
+  iframe[src*="pubmatic.com"],
+  iframe[src*="casalemedia.com"],
+  iframe[src*="criteo.com"],
+  iframe[src*="taboola.com"],
+  iframe[src*="outbrain.com"],
+  iframe[src*="revcontent.com"],
+  iframe[src*="mgid.com"],
+  iframe[src*="popads.net"],
+  iframe[src*="exoclick.com"],
+  iframe[src*="adsterra.com"],
+  iframe[name^="google_ads_"]
+) { display: none !important; }
 
-/* ── Popup overlay backdrops ─────────────────────────────────────────────── */
-[class*="popup-overlay" i]:not([class*="cookie" i]):not([class*="modal-open" i]),
-[class*="interstitial-ad" i],
-[class*="overlay-ad" i],
-[class*="fullscreen-ad" i],
-[id*="interstitial" i]:not(style),
-[class*="exit-intent" i],
-[class*="exit_intent" i] { display: none !important; }
+/* ── Popup overlay backdrops and interstitials ───────────────────────────── */
+html:not([data-lovespark-popup-off]) :is(
+  [class^="popup-overlay" i]:not([class*="cookie" i]):not([class*="modal-open" i]),
+  [class*=" popup-overlay" i]:not([class*="cookie" i]):not([class*="modal-open" i]),
+  [id^="interstitial" i]:not(style),
+  [class^="exit-intent" i], [class*=" exit-intent" i],
+  [class^="exit_intent" i], [class*=" exit_intent" i],
+  [class~="interstitial-ad" i], [class^="interstitial-ad-" i], [class*=" interstitial-ad-" i],
+  [class~="overlay-ad" i], [class^="overlay-ad-" i], [class*=" overlay-ad-" i],
+  [class~="fullscreen-ad" i], [class^="fullscreen-ad-" i], [class*=" fullscreen-ad-" i]
+) { display: none !important; }
 
 /* ── Taboola / Outbrain widgets ─────────────────────────────────────────── */
-[id^="taboola-"],
-[class^="taboola-"],
-[id*="_taboola"],
-[id^="outbrain_"],
-[class*="OUTBRAIN"],
-.ob-widget { display: none !important; }
+html:not([data-lovespark-popup-off]) :is(
+  [id^="taboola-"],
+  [class^="taboola-"], [class*=" taboola-"],
+  [id^="outbrain_"],
+  [class^="OUTBRAIN"], [class*=" OUTBRAIN"],
+  .ob-widget
+) { display: none !important; }
 
-/* ── Native ad labels ────────────────────────────────────────────────────── */
-[class*="native-ad" i],
-[class*="nativead" i],
-[class*="content-ad" i],
-[class*="contentad" i] { display: none !important; }
+/* ── Native ad labels (word must end at "ad" or go on with "-") ─────────── */
+html:not([data-lovespark-popup-off]) :is(
+  [class~="native-ad" i], [class^="native-ad-" i], [class*=" native-ad-" i],
+  [class~="nativead" i], [class^="nativead-" i], [class*=" nativead-" i],
+  [class~="content-ad" i], [class^="content-ad-" i], [class*=" content-ad-" i],
+  [class~="contentad" i], [class^="contentad-" i], [class*=" contentad-" i]
+) { display: none !important; }
