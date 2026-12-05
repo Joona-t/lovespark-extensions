@@ -8,6 +8,27 @@
 **Fix:** What was done to resolve it
 -->
 
+## 2026-12-05 — Footer one row shorter: Ko-fi and bug buttons side by side
+
+**Problem:** After the 32 px footer targets (entry below) were synced to the fleet, the
+sweep's popup sizes showed every popup about 26 px taller. Sixteen popups that were
+already over Chrome's 600 px popup limit got taller, and four more crossed it
+(`lovespark-yt-shield` 626 px, `lovespark-dark-mode` 619, `lovespark-utm-stripper` 602,
+`lovespark-download-guard` 602). The footer alone measured 177 px.
+**Root cause:** The footer is a column: suite link, Ko-fi button, bug button, credit.
+Making each link 32 px tall added the height three times. The before/after comparison
+of the sync counted small targets, overlaps and errors, not popup height, so it did not
+show this; it was found by reading the popup sizes afterwards.
+**Fix:** `lovespark-footer.js` wraps the Ko-fi and bug buttons in
+`<div class="ls-footer-actions">`; `lovespark-footer.css` lays that out as a wrapping row
+(8 px gap) and trims the two buttons' side padding by 2 px so they share a row at 320 px
+too. Footer height 177 px -> 137 px at 320 and 360 px (about 151 px before the 32 px
+targets), so popups end up shorter than before today's changes. A footer written by hand
+without the wrapper keeps the column layout.
+**Check that fails on it:** `tools/fleet-test/probe_sharedlib.py footer` now also requires
+the two buttons on one row at 320 and 360 px. DEFECT on the library as it was ("Ko-fi and
+bug buttons stacked (footer 177 px tall)"), OK after; all five library probes OK.
+
 ## 2026-12-05 — Footer targets, theme-menu keyboard and ARIA, local day, reduced motion (store audit Phase 3)
 
 **Problem:** The store audit of December 2026 (`docs/store-audit-2026-12/research.md`
