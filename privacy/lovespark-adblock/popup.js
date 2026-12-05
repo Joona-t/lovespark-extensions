@@ -1,47 +1,14 @@
 'use strict';
 
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  if (toggle && menu) {
-    const setOpen = (open) => {
-      menu.classList.toggle('open', open);
-      toggle.setAttribute('aria-expanded', String(open));
-    };
-    toggle.addEventListener('click', (e) => { e.stopPropagation(); setOpen(!menu.classList.contains('open')); });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      setOpen(false);
-    });
-    document.addEventListener('click', () => setOpen(false));
-  }
-  chrome.storage.local.get(['theme'], ({ theme }) => {
-    applyTheme(theme || 'retro');
-  });
-})();
+// Theme dropdown: the shared menu button from lib/lovespark-theme.js (keyboard, ARIA, opens downward).
+LoveSparkTheme.init();
 
 const CUTE_MSGS = [
   'Keeping your internet sparkly! ✨',
   'No ads here, bestie! 💕',
   'You deserve a clean web! 🌸',
   'Blocked with love! 💖',
-  'Slaying ads since 2025 💅',
+  'Slaying ads since 2026 💅',
   'Your digital bodyguard 🛡️💕',
 ];
 
@@ -98,8 +65,11 @@ async function init() {
     updateWhitelistBtn();
   }
 
-  // Rotate cute messages
-  setInterval(rotateCuteMsg, 3500);
+  // Rotate cute messages (a timer for the message text, not DOM watching). Under
+  // prefers-reduced-motion the first message stays put instead of changing every 3.5 s.
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    setInterval(rotateCuteMsg, 3500);
+  }
 }
 
 // ── State application ─────────────────────────────────────────────────────────

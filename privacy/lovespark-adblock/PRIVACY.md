@@ -1,6 +1,6 @@
 # Privacy Policy — Pink Ad Blocker (by LoveSpark)
 
-_Last updated: 2026-09-10_
+_Last updated: 2026-12-05_
 
 **Pink Ad Blocker — Block Ads & Trackers** is built privacy-first. It collects **zero** personal
 data and transmits **nothing** off your device. There are no accounts, no analytics, no tracking,
@@ -32,7 +32,7 @@ stored or sent anywhere.**
 | Permission | Use | What it is NOT used for |
 |------------|-----|-------------------------|
 | `declarativeNetRequest` | Apply the bundled static block rulesets (ads, trackers, optional annoyances) at the network layer, on-device. | It does not read request contents and cannot send data anywhere. |
-| `declarativeNetRequestFeedback` | Read matched-rule **counts** (Chrome's `getMatchedRules`) to show the "blocked today / total" numbers in the popup. | It is not used to log which sites you visit; only an aggregate count is read, and it stays local. |
+| `declarativeNetRequestFeedback` | Read Chrome's matched-rule records (`getMatchedRules`: which bundled rule matched, in which tab, and when) and keep only a running count of block-rule matches for the "blocked today / total" numbers. | The records are not stored or logged; only the two numbers are saved, and they stay local. |
 | `storage` | Persist the settings and local counters listed above. | Not used for any remote sync or data collection. |
 | `alarms` | Schedule the daily counter reset and a 1-minute stats refresh. | Nothing network-related. |
 | `activeTab` | When you open the popup, read the **current tab's domain** so you can toggle the per-site whitelist. | Does not grant access to other tabs and is not used to track browsing. |
@@ -40,7 +40,7 @@ stored or sent anywhere.**
 **Site access:** bundled content scripts run only on `youtube.com` and `youtube-nocookie.com`. One removes ad
 entries from YouTube's player data inside the page before ads load; the other hides
 ad placements and skips an in-player ad if one still appears. They read the local
-enabled/allowlist settings and inspects only YouTube's live page DOM; it does not store or transmit page
+enabled/allowlist settings and inspect only YouTube's live page DOM; they do not store or transmit page
 content. There is no `<all_urls>` access. Network blocking is performed by bundled static DNR rules.
 
 ## Third-party services
