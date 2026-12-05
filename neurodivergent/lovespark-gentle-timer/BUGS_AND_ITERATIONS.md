@@ -11,6 +11,14 @@ Log every bug fix and iteration with date, problem, root cause, and fix.
 **Fix:**
 -->
 
+## 2026-12-05: duplicate token stylesheet removed, shared library synced, 1.0.29
+
+**Problem:** `popup.html` linked `lib/lovespark-tokens.css` and then `lib/lovespark-base.css`, which imports the same file. The fleet sync guard treats that as the double-load regression of 2026-03-28 and refused to run any sync while it was there.
+**Root cause:** the direct link was left in when `lovespark-base.css` started importing the tokens itself.
+**Fix:** removed the direct link (the tokens still load once, through `lovespark-base.css`). `lib/` brought up to the shared library of commit 75c7ca1 by the fleet sync (keyboard theme menu, 32 px footer links, reduced motion).
+**Verified:** fleet sweep before and after the sync, headless Chromium (counts in the repo-wide log, ITER-003).
+**Files:** popup.html, lib/lovespark-{base.css,footer.css,popup.js,stats.js,theme.js}, manifest.json (1.0.28 -> 1.0.29)
+
 ## 2026-07-08 — INTEGRITY-P2-sync-4: zips claimed-but-not-built, actually rebuilt
 
 **Problem:** The P2-sync-4 entry below claims "rebuilt CWS/AMO zips" but a verifier pass found no zip artifacts for this extension anywhere on disk — this repo's `.gitignore` even excludes `*.zip`, and none existed outside the repo either.

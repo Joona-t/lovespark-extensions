@@ -8,9 +8,14 @@ const LoveSparkPopup = (() => {
     return 1 - Math.pow(1 - t, 3);
   }
 
+  function prefersReducedMotion() {
+    return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
   function animateCount(el, from, to, duration) {
     duration = duration || 600;
-    if (from === to) { el.textContent = to.toLocaleString(); return; }
+    // Reduced motion: show the final number at once instead of counting up.
+    if (from === to || prefersReducedMotion()) { el.textContent = to.toLocaleString(); return; }
     const start = performance.now();
     const step = (now) => {
       const t = Math.min((now - start) / duration, 1);
