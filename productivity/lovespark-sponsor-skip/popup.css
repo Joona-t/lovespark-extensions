@@ -36,8 +36,17 @@
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
 
+/* The popup stays within about 520 px; longer content scrolls inside the body.
+   html must not be overflow: visible, or the browser moves body's overflow to the
+   viewport and the body grows to its full height instead of scrolling. */
+html {
+  overflow: hidden;
+}
+
 body {
   width: 340px;
+  max-height: 520px;
+  overflow-y: auto;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
@@ -232,6 +241,7 @@ body {
   background: var(--ls-glass-light);
   border: 1px solid var(--ls-glass-border);
   border-radius: 6px;
+  min-height: 32px;
   padding: 3px 6px;
   font-family: var(--ls-font-body);
   font-size: 11px;
@@ -447,6 +457,7 @@ body { transition: background 0.3s ease, color 0.3s ease; }
   color: var(--ls-text-dark);
   font-family: var(--ls-font-body);
   font-size: 11px;
+  min-height: 32px;
   padding: 5px 10px;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
@@ -500,7 +511,8 @@ body { transition: background 0.3s ease, color 0.3s ease; }
   transition: background 0.15s;
 }
 
-.theme-option:hover {
+.theme-option:hover,
+.theme-option:focus {
   background: var(--ls-glass);
 }
 

@@ -1,10 +1,14 @@
-# Privacy Policy — YouTube Sponsor Skip
+# Privacy Policy — Sponsor Skip for YouTube - LoveSpark
 
-**Last updated:** August 20, 2026
+**Last updated:** December 5, 2026
 
 ## Summary
 
-YouTube Sponsor Skip has no analytics, tracking, accounts, or developer-operated datastore. It stores the settings and operational records listed below locally on your device and transmits a four-character hash prefix derived from the current YouTube video ID to SponsorBlock.
+Sponsor Skip for YouTube - LoveSpark has no analytics, tracking, accounts, or developer-operated datastore. It stores the settings and operational records listed below locally on your device.
+
+**What leaves your device:** when you open a YouTube video, the extension sends a hash prefix of that video's ID (the first four characters of its SHA-256 hash) and the names of the segment categories you have switched on to the SponsorBlock server at `sponsor.ajay.app`. SponsorBlock is a third-party service run by a separate project. Like any web request, it also lets that server see your IP address and browser type. Nothing else is sent, and nothing is sent to LoveSpark.
+
+Sponsor Skip for YouTube - LoveSpark is not affiliated with, endorsed by, or sponsored by YouTube, Google or SponsorBlock.
 
 ## Data Storage
 
@@ -29,6 +33,7 @@ The extension makes requests to the [SponsorBlock API](https://sponsor.ajay.app)
 - The currently enabled SponsorBlock category names are sent as the request's category filter
 - The prefix is derived from browsing activity, so Firefox declares the required `browsingActivity` data category
 - No account information, analytics identifier, cookies, or full video ID is included
+- As with any request to a web server, SponsorBlock's server can see your IP address, your browser's user agent and when the request was made; its handling of those is covered by SponsorBlock's privacy policy linked below
 
 No other network requests are made by this extension.
 
@@ -46,12 +51,14 @@ No other network requests are made by this extension.
 
 ## Data Sharing
 
-YouTube Sponsor Skip does **not**:
+The only data shared with a third party is the SponsorBlock lookup described above (a video ID hash prefix and your enabled category names, sent to `sponsor.ajay.app`, plus the IP address and browser type any web request reveals).
+
+Sponsor Skip for YouTube - LoveSpark does **not**:
 
 - Collect personal information
-- Send browsing history or locally stored whitelist/cache/receipt records to LoveSpark
+- Send the full video ID, your browsing history, or locally stored whitelist/cache/receipt records to anyone
+- Send any data to LoveSpark
 - Use analytics or telemetry
-- Share data with third parties
 - Use cookies or fingerprinting
 - Require account creation
 

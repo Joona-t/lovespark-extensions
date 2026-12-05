@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>YouTube Sponsor Skip — Settings</title>
+  <title>Sponsor Skip for YouTube - LoveSpark</title>
   <link rel="stylesheet" href="lib/lovespark-fonts.css">
   <link rel="stylesheet" href="settings.css">
 </head>
@@ -43,14 +43,14 @@
     <p class="setting-desc" style="margin-bottom:14px">Choose how to handle each segment type:</p>
 
     <div class="category-list">
-      <div class="category-row"><div class="category-info"><span class="category-icon">💰</span><div><div class="setting-label">Sponsor</div><div class="setting-desc">Paid promotions and sponsored segments</div></div></div><select class="mode-select" data-cat="sponsor"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">🛍️</span><div><div class="setting-label">Self-Promo</div><div class="setting-desc">Creator merch, Patreon, channel plugs</div></div></div><select class="mode-select" data-cat="selfpromo"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">👍</span><div><div class="setting-label">Interaction</div><div class="setting-desc">"Like and subscribe", engagement reminders</div></div></div><select class="mode-select" data-cat="interaction"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">🎬</span><div><div class="setting-label">Intro</div><div class="setting-desc">Animated intros and bumpers</div></div></div><select class="mode-select" data-cat="intro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">🎞️</span><div><div class="setting-label">Outro</div><div class="setting-desc">End cards, credits, subscribe screens</div></div></div><select class="mode-select" data-cat="outro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">⏭️</span><div><div class="setting-label">Preview</div><div class="setting-desc">Preview of upcoming content</div></div></div><select class="mode-select" data-cat="preview"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">🎵</span><div><div class="setting-label">Non-Music</div><div class="setting-desc">Non-music sections in music videos</div></div></div><select class="mode-select" data-cat="music_offtopic"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
-      <div class="category-row"><div class="category-info"><span class="category-icon">💬</span><div><div class="setting-label">Filler</div><div class="setting-desc">Tangents, jokes, off-topic content</div></div></div><select class="mode-select" data-cat="filler"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">💰</span><div><div class="setting-label" id="mode-label-sponsor">Sponsor</div><div class="setting-desc">Paid promotions and sponsored segments</div></div></div><select class="mode-select" data-cat="sponsor" aria-labelledby="mode-label-sponsor"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">🛍️</span><div><div class="setting-label" id="mode-label-selfpromo">Self-Promo</div><div class="setting-desc">Creator merch, Patreon, channel plugs</div></div></div><select class="mode-select" data-cat="selfpromo" aria-labelledby="mode-label-selfpromo"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">👍</span><div><div class="setting-label" id="mode-label-interaction">Interaction</div><div class="setting-desc">"Like and subscribe", engagement reminders</div></div></div><select class="mode-select" data-cat="interaction" aria-labelledby="mode-label-interaction"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">🎬</span><div><div class="setting-label" id="mode-label-intro">Intro</div><div class="setting-desc">Animated intros and bumpers</div></div></div><select class="mode-select" data-cat="intro" aria-labelledby="mode-label-intro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">🎞️</span><div><div class="setting-label" id="mode-label-outro">Outro</div><div class="setting-desc">End cards, credits, subscribe screens</div></div></div><select class="mode-select" data-cat="outro" aria-labelledby="mode-label-outro"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">⏭️</span><div><div class="setting-label" id="mode-label-preview">Preview</div><div class="setting-desc">Preview of upcoming content</div></div></div><select class="mode-select" data-cat="preview" aria-labelledby="mode-label-preview"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">🎵</span><div><div class="setting-label" id="mode-label-music_offtopic">Non-Music</div><div class="setting-desc">Non-music sections in music videos</div></div></div><select class="mode-select" data-cat="music_offtopic" aria-labelledby="mode-label-music_offtopic"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
+      <div class="category-row"><div class="category-info"><span class="category-icon" aria-hidden="true">💬</span><div><div class="setting-label" id="mode-label-filler">Filler</div><div class="setting-desc">Tangents, jokes, off-topic content</div></div></div><select class="mode-select" data-cat="filler" aria-labelledby="mode-label-filler"><option value="auto">Auto-skip</option><option value="notify">Notify</option><option value="highlight">Highlight</option><option value="off">Off</option></select></div>
     </div>
   </section>
 
@@ -102,7 +102,7 @@
     </div>
 
     <div style="margin-top:16px">
-      <button id="reset-stats" class="btn btn-danger">🗑️ Reset Stats</button>
+      <button id="reset-stats" class="btn btn-danger" aria-label="Reset Stats"><span aria-hidden="true">🗑️</span> Reset Stats</button>
     </div>
   </section>
 
@@ -127,7 +127,7 @@
 </div>
 
 <footer class="settings-footer">
-  💕 YouTube Sponsor Skip v2.0.0 — Made with love
+  <span aria-hidden="true">💕</span> Sponsor Skip for YouTube <span id="appVersion"></span> — Made with love
 </footer>
 
 <script src="lib/browser-polyfill.min.js"></script>
