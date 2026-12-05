@@ -1,19 +1,23 @@
 """Run one fleet-test script under the machine-wide test lock.
 
 Two kinds of run:
-  measuring   (the sweep, a benchmark, anything that reports a time, CPU share or
-              memory) runs ALONE: numbers taken while another browser is busy mean
-              nothing.
-  functional  (a probe that answers DEFECT / OK) may run beside other functional
-              runs, up to SLOTS at once, and never beside a measuring run.
+  measuring   (a benchmark, anything whose result is a time or a CPU share) runs
+              ALONE: numbers taken while another browser is busy mean nothing.
+  functional  (a probe that answers DEFECT / OK, or a sweep run for its counts) may
+              run beside other functional runs, up to SLOTS at once, and never beside
+              a measuring run.
 
-A run is measuring when its command line mentions sweep, perf, bench or cost, or when
+A run is measuring when its command line mentions perf, bench or cost, or when
 --exclusive is the first argument; otherwise it is functional. A measuring run that is
 waiting stops new functional runs from starting, so it cannot be starved.
 
+The sweep's counts (errors, overlaps, small targets, gate) are the same either way. Its
+timing columns (load ms, idle %) are only measurements when the sweep is run with
+--exclusive; the sweep that goes into a report is run that way.
+
 Usage:  python locked.py probes.py popup-blocker
         python locked.py sweep.py privacy/lovespark-adblock --out out/adblock
-        python locked.py --exclusive probe_x.py some-timing-probe
+        python locked.py --exclusive sweep.py --out out/report
 """
 from __future__ import annotations
 
@@ -25,7 +29,7 @@ import sys
 import tempfile
 
 SLOTS = 3
-MEASURING = re.compile(r"sweep|perf|bench|cost", re.I)
+MEASURING = re.compile(r"perf|bench|cost", re.I)
 
 
 def is_measuring(argv: list[str]) -> bool:
