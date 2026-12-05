@@ -378,15 +378,18 @@ LS_CHECK_TIMEOUT = 600
 
 
 def check_ls_check(folder: Path, shared_lib: Path) -> Result:
-    """`ls-check <folder> --json` (the repo's commit hook rules, against this
-    checkout's shared library) must report 0 failures."""
+    """`ls-check <folder> --strict` (the repo's rules, against this checkout's
+    shared library) must report 0 failures and 0 warnings: the rule before a store
+    submission is the strict check, where a warning is a failure. The tool's JSON
+    output keeps warnings as warnings (also with --strict), so they are counted
+    here."""
     exe = shutil.which(LS_CHECK)
     if not exe:
         return False, ("ls-check is not installed (it comes from Apps & Tools/lovespark-a11y-toolkit); "
                        "install it, or pass --skip-quality to release without it (recorded)")
     env = dict(os.environ, LOVESPARK_SHARED_LIB=str(Path(shared_lib).resolve()))
     try:
-        r = subprocess.run([exe, str(folder), "--json"], capture_output=True, text=True, env=env,
+        r = subprocess.run([exe, str(folder), "--strict", "--json"], capture_output=True, text=True, env=env,
                 timeout=LS_CHECK_TIMEOUT)
     except subprocess.TimeoutExpired:
         return False, f"ls-check did not finish in {LS_CHECK_TIMEOUT} s"
@@ -396,12 +399,16 @@ def check_ls_check(folder: Path, shared_lib: Path) -> Result:
         fails = int(data["summary"]["total_fail"])
     except (ValueError, KeyError, TypeError):
         return False, f"ls-check printed no JSON summary (exit {r.returncode}): {(r.stderr or out)[-300:]}"
-    failed = [c.get("id", "?") for checks in (data.get("categories") or {}).values() for c in checks
-              if not c.get("passed") and c.get("severity") == "fail"]
+    not_passed = [c for checks in (data.get("categories") or {}).values() for c in checks if not c.get("passed")]
+    failed = [c.get("id", "?") for c in not_passed if c.get("severity") == "fail"]
+    warned = [c.get("id", "?") for c in not_passed if c.get("severity") != "fail"]
     if fails or r.returncode != 0:
         return False, f"ls-check: {fails} failure(s) (exit {r.returncode}): {', '.join(failed) or 'see ls-check'}"
+    if warned:
+        return False, (f"ls-check --strict: {len(warned)} failure(s) (warnings count before a store "
+                       f"submission): {', '.join(warned)}")
     s = data["summary"]
-    return True, f"ls-check: 0 failures ({s.get('total_pass')} pass, {s.get('total_warn')} warn)"
+    return True, f"ls-check: 0 failures, 0 warnings ({s.get('total_pass')} pass)"
 
 
 # ------------------------------------------------- quality: recorded probe runs
