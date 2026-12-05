@@ -86,6 +86,26 @@ html, body {
 
 /* ── Stats ───────────────────────────────────────────────────────────────── */
 
+/* Text colours for the stats and the footer line, per theme, each AA (4.5:1) on the
+   darkest surface it sits on (measured on the gradient's deepest stop):
+   --pb-quiet  labels + "browse in peace": Retro 6.9 on the glass card, 4.7 on the bare
+               gradient; Beige 4.7 / 5.2; Dark and Slate keep --ls-text-muted (5.1, 5.5).
+   --pb-figure the counts: Retro 4.7, Beige 4.9; Dark and Slate keep the accent (7.2, 4.6).
+   The old --ls-text-muted / --ls-pink-accent measured 3.6 and 2.4 in Retro. */
+body {
+  --pb-quiet: #6A2444;
+  --pb-figure: #A3204F;
+}
+body.theme-beige {
+  --pb-quiet: #7a5f3a;
+  --pb-figure: #8a5440;
+}
+body.theme-dark,
+body.theme-slate {
+  --pb-quiet: var(--ls-text-muted);
+  --pb-figure: var(--ls-pink-accent);
+}
+
 .stats {
   background: var(--ls-glass);
   border-radius: var(--ls-radius-sm);
@@ -112,7 +132,7 @@ html, body {
 
 .stat-label {
   font-size: 11px;
-  color: var(--ls-text-muted);
+  color: var(--pb-quiet);
   letter-spacing: 0.04em;
   flex: 1;
 }
@@ -120,7 +140,7 @@ html, body {
 .stat-value {
   font-size: 22px;
   font-weight: 500;
-  color: var(--ls-pink-accent);
+  color: var(--pb-figure);
   text-shadow: 0 0 8px var(--ls-glow);
   min-width: 44px;
   text-align: right;
@@ -162,7 +182,7 @@ html, body {
 
 .peace-text {
   font-size: 10px;
-  color: var(--ls-text-muted);
+  color: var(--pb-quiet);
   letter-spacing: 0.06em;
   font-style: italic;
 }
@@ -224,13 +244,16 @@ input[type="checkbox"]:checked + .toggle-track .toggle-thumb {
   min-width: 46px;
 }
 
-/* Disabled state — dim the whole popup */
-body.disabled .stats {
-  opacity: 0.45;
+/* Disabled state: shown by the "Disabled" label beside the switch, grey icons and the
+   counts losing their pink. Text keeps full contrast (no opacity): the counts take the
+   quiet text colour, which passes AA in every theme. */
+body.disabled .stat-icon {
+  filter: grayscale(1);
 }
 
-body.disabled .peace-text {
-  opacity: 0.5;
+body.disabled .stat-value {
+  color: var(--pb-quiet);
+  text-shadow: none;
 }
 
 /* ── Theme: Dark (LoveSpark Noir) ─────────────────────── */
