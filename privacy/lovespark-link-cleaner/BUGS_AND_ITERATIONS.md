@@ -1,5 +1,14 @@
 # Bugs & Iterations
 
+## 2026-12-05: 1.0.10, the pause switch shows what is saved; strict gate
+
+**Problem:** `ls-check --strict` failed SEC-SENDMSG on the `sendMsg()` helper and A11Y-KI004 on `.status-icon.paused` (opacity 0.4). Both callers of the helper ignored failure: the pause switch kept a state the worker had not saved, and the popup's start-up read had no fallback (an unhandled rejection left the counters at 0).
+**Root cause:** `sendMsg()` returned the raw promise, and `background.js` reports a failed handler as `{ error: true }`, which no caller checked.
+**Fix:** `sendMsg()` turns a rejection or an `{ error }` answer into a thrown error. The switch handler puts the switch and the status text back on failure; `init()` falls back to reading the same keys from `chrome.storage.local` (today's count may then predate the daily reset). `.status-icon.paused` keeps its look with a waiver: the element is an `aria-hidden` emoji (the pause symbol), not text; the "Paused" status text beside it keeps full contrast.
+**Also:** `LICENSE` had the name misspelled ("Tyrinoksa"); corrected to Joona Tyrninoksa.
+**Verified (headless Chromium):** `ls-check --strict` 2 fail -> 0 (38 pass). Toggle probe (worker `sendMessage` made to reject): 1.0.9 DEFECT (switch stayed on the unsaved state, unhandled rejection), 1.0.10 OK; the saved switch still stays. `probe_oct_c.py lc lc-ui` 11 OK (incl. lc-reused-link, lc-no-tug-of-war), `probes.py link-cleaner` OK, sweep clean, `contrast.py` 21 -> 21 (nothing measured changed: the icon is not text).
+**Files:** `popup.js`, `popup.css`, `LICENSE`, `manifest.json` (1.0.9 -> 1.0.10).
+
 ## 2026-12-05: 1.0.9, a link that gets a new address is cleaned again
 
 **Problem:** A page that reuses one `<a>` and gives it a new address (single-page feeds, carousels, "next article" cards) kept the tracking parameters of the new address in the link. Copying the link gave the dirty address; only a click was still cleaned, by the network rule.
