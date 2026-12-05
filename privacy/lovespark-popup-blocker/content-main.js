@@ -1,12 +1,41 @@
 // LoveSpark Popup Blocker — content-main.js
-// Runs in MAIN world at document_start (via manifest).
+// Runs in MAIN world at document_start (via manifest), before any page script.
 // Multi-factor popup decision engine: gesture budget, target scoring,
 // cross-origin heuristic, popunder detection, rate limiting.
+//
+// Everything lives inside this function's closure: nothing is put on window, so a page
+// can neither read nor change the engine's state (before 1.0.4 the on/off flag was
+// window.__loveSparkEnabled and 15 `var` names leaked onto window). Whether the
+// blocker is on is asked of the isolated content script (content-general.js) at the
+// moment of each decision; see isEnabled() below for why a page cannot fake the answer.
 'use strict';
 
-if (!window.__loveSparkInstalled) {
-  window.__loveSparkInstalled = true;
-  window.__loveSparkEnabled = true;
+(function () {
+  // ── Private channel to the isolated world ─────────────────────────────────
+  // The DOM functions are captured now, before any page script runs, so a page that
+  // later replaces EventTarget.prototype.dispatchEvent, the Event constructor, the
+  // defaultPrevented getter or Function.prototype.call cannot change the answer.
+  var QUERY_EVENT = 'lovespark-popup-blocker:query';
+  var BLOCKED_EVENT = 'lovespark-popup-blocker:blocked';
+  var _apply = Reflect.apply;
+  var _Event = Event;
+  var _CustomEvent = CustomEvent;
+  var _dispatch = EventTarget.prototype.dispatchEvent;
+  var _defaultPrevented = Object.getOwnPropertyDescriptor(Event.prototype, 'defaultPrevented').get;
+  var _win = window;
+
+  // On when the isolated script cancels the query event. Its capturing listener on
+  // window was registered before any page script, so it runs first, and a page
+  // cannot undo preventDefault(): a page can only force "on", never "off".
+  function isEnabled() {
+    var ev = new _Event(QUERY_EVENT, { cancelable: true });
+    _apply(_dispatch, _win, [ev]);
+    return _apply(_defaultPrevented, ev, []);
+  }
+
+  function reportBlocked(url) {
+    _apply(_dispatch, _win, [new _CustomEvent(BLOCKED_EVENT, { detail: String(url || '') })]);
+  }
 
   // ── Constants ──────────────────────────────────────────────────────────────
 
@@ -170,7 +199,7 @@ if (!window.__loveSparkInstalled) {
   var _lastPopupUrl = '';
 
   window.open = function (url, target, features) {
-    if (!window.__loveSparkEnabled) return _originalOpen(url, target, features);
+    if (!isEnabled()) return _originalOpen(url, target, features);
 
     if (_shouldAllow(url)) {
       _gesture.budget--;
@@ -181,7 +210,7 @@ if (!window.__loveSparkInstalled) {
     }
 
     // Blocked
-    window.postMessage({ __ls: 'popupBlocked', url: String(url || '') }, '*');
+    reportBlocked(url);
     return null;
   };
 
@@ -190,14 +219,11 @@ if (!window.__loveSparkInstalled) {
   var _originalFocus = window.focus.bind(window);
 
   window.focus = function () {
-    if (window.__loveSparkEnabled &&
-        _lastPopupTime > 0 &&
+    if (_lastPopupTime > 0 &&
+        isEnabled() &&
         (Date.now() - _lastPopupTime) < POPUNDER_FOCUS_WINDOW) {
       _lastPopupTime = 0;
-      window.postMessage({
-        __ls: 'popupBlocked',
-        url: String(_lastPopupUrl || '')
-      }, '*');
+      reportBlocked(_lastPopupUrl);
       return;
     }
     return _originalFocus();
@@ -207,35 +233,26 @@ if (!window.__loveSparkInstalled) {
 
   var _originalClick = HTMLElement.prototype.click;
   HTMLElement.prototype.click = function () {
-    if (!window.__loveSparkEnabled) return _originalClick.call(this);
+    if (!isEnabled()) return _apply(_originalClick, this, []);
 
     if (this.tagName === 'A' && this.target === '_blank') {
       var now = Date.now();
       if (now - _gesture.timestamp >= INTERACTION_WINDOW || !_gesture.isTrusted) {
-        window.postMessage({ __ls: 'popupBlocked', url: this.href || '' }, '*');
+        reportBlocked(this.href);
         return;
       }
     }
-    return _originalClick.call(this);
+    return _apply(_originalClick, this, []);
   };
 
   // Block all untrusted click events on target="_blank" anchors
   document.addEventListener('click', function (e) {
-    if (!window.__loveSparkEnabled) return;
     if (e.isTrusted) return;
-    var a = e.target && e.target.closest('a[target="_blank"]');
-    if (!a) return;
+    var a = e.target && e.target.closest && e.target.closest('a[target="_blank"]');
+    if (!a || !isEnabled()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    window.postMessage({ __ls: 'popupBlocked', url: a.href || '' }, '*');
+    reportBlocked(a.href);
   }, true);
 
-  // ── Listen for enable/disable from isolated world ─────────────────────────
-
-  window.addEventListener('message', function (event) {
-    if (event.source !== window || !event.data) return;
-    if (event.data.__ls === 'setEnabled') {
-      window.__loveSparkEnabled = !!event.data.enabled;
-    }
-  });
-}
+})();
