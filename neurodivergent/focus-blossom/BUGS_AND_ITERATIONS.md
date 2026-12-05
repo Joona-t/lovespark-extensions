@@ -1,5 +1,15 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.0.50 — October 2026 package brought into git
+
+**Problem:** The package built on 2026-10-02 (`focus-blossom-website-blocker-1.0.49-chrome.zip`) was made outside git and never uploaded.
+**Root cause (the bug the package fixed):** `.zipignore` excluded `lib/lovespark-base.css` and `lib/lovespark-theme.js`, but `popup.html` loads both, so the zip built by `scripts/build-zips.sh` shipped a popup that requested two missing files. Every JS file was identical between the package and the repo: this packaging fix is the package's only code-level change.
+**From the October package:** the two lines removed from `.zipignore` (with a comment saying why); the new short description ("Block distracting websites and grow a flower garden as you stay focused. Manage blocked sites and track your progress.") in `_locales/en`, `en_AU`, `en_GB`, `en_US`. Only the description value was changed; the package's reformatting of those JSON files was not taken (same content).
+**Not taken from the package:** the rename to "Focus Blossom - Website Blocker" in the locales, page titles and `action.default_title` (store-audit plan Phase 5: the current name stays). Removal of `background.scripts` and the gecko block: both are Firefox keys that `scripts/build-zips.sh` strips from the Chrome zip.
+**Kept from the repo:** commit 24dd942 (2026-10-08) pointed PRIVACY.md's and settings.html's GitHub links at `lovespark-extensions`; the package still had the old `focus-blossom` repo links, so the repo's files stay as they are.
+**Version:** repo 1.0.48, package 1.0.49 -> 1.0.50.
+**Verified:** `tools/fleet-test/probe_oct_b.py blossom-base-css blossom-theme-js` (builds the Chrome package the way the build script does, honouring `.zipignore`, then opens its popup): DEFECT on the unmodified code, OK after. Sweep: see the 2026-12-05 audit report.
+
 ## 2026-05-08 — v1.0.43 — Twitter/X rename bypass
 
 **Problem:** Typing `https://x.com/...` directly bypassed the blocker. Users who added the "twitter.com" preset only got a `||twitter.com` DNR rule, which never matches `x.com` requests, so the page loaded normally.
