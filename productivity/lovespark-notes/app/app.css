@@ -271,7 +271,9 @@ body {
 
 .header-actions {
   display: flex;
-  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -299,6 +301,7 @@ body {
 .btn-icon {
   width: 34px;
   height: 34px;
+  flex-shrink: 0;
   border: 1px solid var(--ls-glass-border);
   background: var(--ls-glass);
   border-radius: var(--ls-radius-sm);
@@ -325,6 +328,7 @@ body {
   color: var(--ls-text-dark);
   font-family: var(--ls-font-body);
   font-size: 11px;
+  min-height: 32px;
   padding: 5px 10px;
   cursor: pointer;
   transition: border-color 0.2s, color 0.2s, box-shadow 0.2s;
@@ -366,6 +370,7 @@ body {
 .theme-option {
   display: block;
   width: 100%;
+  min-height: 32px;
   padding: 6px 10px;
   border-radius: var(--ls-radius-sm);
   border: none;
@@ -378,7 +383,8 @@ body {
   transition: background 0.15s;
 }
 
-.theme-option:hover {
+.theme-option:hover,
+.theme-option:focus-visible {
   background: var(--ls-glass);
 }
 
@@ -485,9 +491,10 @@ body {
 /* ── Tag Filters ── */
 .sidebar-tags { padding: 10px 14px; border-bottom: 1px solid var(--ls-glass-border); }
 
-.tag-filter-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag-filter-list { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .tag-filter {
+  min-height: 32px;
   padding: 3px 10px;
   border-radius: 20px;
   border: 1px solid var(--ls-glass-border);
@@ -531,6 +538,8 @@ body {
 }
 
 .cal-nav {
+  min-width: 32px;
+  min-height: 32px;
   background: transparent;
   border: none;
   color: var(--ls-text-muted);
@@ -588,6 +597,8 @@ body {
 }
 
 .btn-new-dropdown {
+  min-width: 32px;
+  min-height: 32px;
   padding: 8px 8px;
   background: var(--ls-pink-deep);
   border: none;
@@ -1944,6 +1955,7 @@ body.distraction-free .format-row { display: none; }
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 32px;
   padding: 8px 12px;
   cursor: pointer;
   user-select: none;
