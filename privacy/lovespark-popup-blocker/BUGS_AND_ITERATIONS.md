@@ -1,5 +1,14 @@
 # Bugs & Iterations
 
+## 2026-12-05: v1.0.5, the "off" state no longer fades the text; README
+
+**Problem:** `ls-check --strict` failed A11Y-KI004 on `body.disabled .stats` (opacity 0.45) and `body.disabled .peace-text` (0.5), and QUAL-README (no README). Measuring showed the same text failing even with the blocker on: in Retro the counts (`--ls-pink-accent`) were 2.42:1, the labels and "browse in peace" (`--ls-text-muted`) 3.61 and 2.46:1; Beige 2.50 / 3.72 / 4.10.
+**Root cause:** the "off" state was drawn by fading readable text, and the muted and accent tokens are too light for small text on the Retro and Beige surfaces.
+**Fix:** two popup tokens, set per theme and measured on the darkest surface each text sits on: `--pb-quiet` (labels, "browse in peace": Retro #6A2444 6.9 / 4.7:1, Beige #7a5f3a 4.7 / 5.2:1, Dark and Slate keep `--ls-text-muted`) and `--pb-figure` (the counts: Retro #A3204F 4.7:1, Beige #8a5440 4.9:1, Dark and Slate keep the accent). Off state: the "Disabled" label (already there), grey stat icons, and the counts lose their pink and glow; no opacity on text. `README.md` written from the code and manifest.
+**Also:** `LICENSE` had the name misspelled ("Tyrinoksa"); corrected to Joona Tyrninoksa.
+**Verified (headless Chromium):** `ls-check --strict` 2 fail -> 0 (38 pass). `contrast.py` 21 -> 11 below ratio: the 10 removed are both counts, both labels and "browse in peace" in Retro and Beige; nothing new. Off-state probe (scratch script): 1.0.4 DEFECT (opacity 0.45 / 0.5, icons in colour), 1.0.5 OK (opacity 1, icons grey, counts #6A2444). `probe_adblock.py popup-blocker` 6 OK, `probes.py popup-blocker` 2 OK, sweep clean.
+**Files:** `popup.css`, `README.md`, `LICENSE`, `manifest.json` (1.0.4 -> 1.0.5).
+
 ## 2026-12-05: store audit fixes — v1.0.4
 
 Source: `docs/store-audit-2026-12/findings/lovespark-popup-blocker.md` (P0-1, P1-3, P1-4 in part).
