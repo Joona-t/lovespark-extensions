@@ -16,7 +16,7 @@ import {
 } from '../shared/notes-core.js';
 import { renderMarkdown } from '../shared/markdown.js';
 import {
-  formatDate, wordCount, escapeHtml, sanitizeTag, tagColor, autoTitle, todayISO,
+  formatDate, wordCount, sanitizeTag, tagColor, autoTitle, todayISO,
 } from '../shared/formatters.js';
 import {
   CATEGORIES, FONTS, DEBOUNCE_LOCAL, DEBOUNCE_SYNC,
@@ -290,87 +290,93 @@ function getDateBucket(createdAt) {
   return { key: monthKey, label: monthLabel, order };
 }
 
+// Small DOM builder: h('div', { className, dataset, attrs, style }, children).
+// Strings become text nodes, so note titles and snippets can never become markup.
+function h(tag, props = {}, children = []) {
+  const node = document.createElement(tag);
+  if (props.className) node.className = props.className;
+  if (props.id) node.id = props.id;
+  if (props.title) node.title = props.title;
+  if (props.dataset) Object.assign(node.dataset, props.dataset);
+  if (props.attrs) for (const [k, v] of Object.entries(props.attrs)) node.setAttribute(k, v);
+  if (props.style) Object.assign(node.style, props.style);
+  for (const c of children) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
 function renderNoteItem(note, isTrash) {
   const origCat = isTrash ? CATEGORIES.find(c => c.id === note.originalCategory) : CATEGORIES.find(c => c.id === note.category);
   const isActive = note.id === activeNoteId;
+  const title = note.title || 'Untitled';
 
-  const displayTitle = currentSearch
-    ? fuzzyHighlight(currentSearch, note.title || 'Untitled')
-    : escapeHtml(note.title || 'Untitled');
-
-  return `<div class="note-item${isActive ? ' active' : ''}" data-id="${note.id}"${!isTrash && !currentSearch ? ' draggable="true"' : ''}>
-    <div class="note-item-title">
-      ${note.pinned ? '<span class="note-item-pin">💖</span>' : ''}
-      ${displayTitle}
-    </div>
-    ${note.snippet ? `<div class="note-item-preview">${escapeHtml(note.snippet)}</div>` : ''}
-    <div class="note-item-meta">
-      <span class="note-item-date">${isTrash ? 'Deleted ' + formatDate(note.deletedAt) : formatDate(note.updatedAt)}</span>
-      ${origCat ? `<span class="note-item-cat" style="color:${origCat.color};background:${origCat.bg}">${origCat.emoji} ${origCat.label}</span>` : ''}
-    </div>
-    ${isTrash
-      ? `<button class="note-item-restore" data-id="${note.id}" title="Restore">↩</button>`
-      : ''}
-    <button class="note-item-delete" data-id="${note.id}" title="${isTrash ? 'Delete forever' : 'Delete'}">×</button>
-  </div>`;
+  const item = h('div', { className: 'note-item' + (isActive ? ' active' : ''), dataset: { id: note.id } }, [
+    h('div', { className: 'note-item-title' }, [
+      note.pinned ? h('span', { className: 'note-item-pin', attrs: { 'aria-label': 'Pinned' } }, ['💖']) : null,
+      ...(currentSearch ? fuzzyHighlight(currentSearch, title) : [title]),
+    ]),
+    note.snippet ? h('div', { className: 'note-item-preview' }, [note.snippet]) : null,
+    h('div', { className: 'note-item-meta' }, [
+      h('span', { className: 'note-item-date' }, [isTrash ? 'Deleted ' + formatDate(note.deletedAt) : formatDate(note.updatedAt)]),
+      origCat ? h('span', { className: 'note-item-cat', style: { color: origCat.color, background: origCat.bg } }, [`${origCat.emoji} ${origCat.label}`]) : null,
+    ]),
+    isTrash ? h('button', { className: 'note-item-restore', title: 'Restore', dataset: { id: note.id }, attrs: { 'aria-label': `Restore ${title}` } }, ['↩']) : null,
+    h('button', { className: 'note-item-delete', title: isTrash ? 'Delete forever' : 'Delete', dataset: { id: note.id },
+      attrs: { 'aria-label': `${isTrash ? 'Delete forever' : 'Delete'}: ${title}` } }, ['×']),
+  ]);
+  if (!isTrash && !currentSearch) item.draggable = true;
+  return item;
 }
 
 function buildGroupHeader(key, label, count) {
-  return `<div class="date-group-header" data-group="${escapeHtml(key)}" role="button" tabindex="0" aria-expanded="true">
-    <span class="date-group-label">${escapeHtml(label)}</span>
-    <span class="date-group-count">${count}</span>
-    <span class="date-group-chevron">▸</span>
-  </div>`;
+  return h('div', { className: 'date-group-header', dataset: { group: key }, attrs: { role: 'button', tabindex: '0', 'aria-expanded': 'true' } }, [
+    h('span', { className: 'date-group-label' }, [label]),
+    h('span', { className: 'date-group-count' }, [String(count)]),
+    h('span', { className: 'date-group-chevron', attrs: { 'aria-hidden': 'true' } }, ['▸']),
+  ]);
 }
 
-// SAFETY: innerHTML is intentionally used in renderNotesList because:
-// 1. fuzzyHighlight() returns HTML with <mark> tags for search highlighting
-// 2. All user data is escaped via escapeHtml() before insertion
-// 3. Category data comes from hardcoded CATEGORIES constant
-// 4. buildGroupHeader() and renderNoteItem() escape all dynamic values via escapeHtml()
 function renderNotesList() {
   const filtered = getFilteredNotes();
   const isTrash = currentCategory === 'trash';
 
   if (filtered.length === 0) {
-    dom.notesList.innerHTML = `<div class="empty-state">
-      <span class="emoji">${isTrash ? '🗑️' : '🌸'}</span>
-      <span>${currentSearch ? 'No notes match your search' : isTrash ? 'Trash is empty' : 'No notes yet'}</span>
-    </div>`;
+    dom.notesList.replaceChildren(h('div', { className: 'empty-state' }, [
+      h('span', { className: 'emoji' }, [isTrash ? '🗑️' : '🌸']),
+      h('span', {}, [currentSearch ? 'No notes match your search' : isTrash ? 'Trash is empty' : 'No notes yet']),
+    ]));
     return;
   }
 
-  let html = '';
+  const parts = [];
 
   // Date filter chip
   if (currentDateFilter) {
-    html += `<div class="date-filter-chip">
-      <span>${escapeHtml(currentDateFilter)}</span>
-      <button class="date-filter-clear" id="dateFilterClear" title="Clear date filter">×</button>
-    </div>`;
+    parts.push(h('div', { className: 'date-filter-chip' }, [
+      h('span', {}, [currentDateFilter]),
+      h('button', { className: 'date-filter-clear', id: 'dateFilterClear', title: 'Clear date filter', attrs: { 'aria-label': 'Clear date filter' } }, ['×']),
+    ]));
   }
 
   if (isTrash) {
-    html += `<div style="padding:6px 8px;margin-bottom:4px">
-      <button class="btn-empty-trash" id="btnEmptyTrash" style="width:100%;padding:6px;background:transparent;border:1px solid var(--ls-glass-border);border-radius:var(--ls-radius-sm);color:var(--ls-text-muted);font-family:var(--ls-font-body);font-size:11px;cursor:pointer">🗑️ Empty Trash</button>
-    </div>`;
+    parts.push(h('div', { style: { padding: '6px 8px', marginBottom: '4px' } }, [
+      h('button', { className: 'btn-empty-trash', id: 'btnEmptyTrash', style: {
+        width: '100%', padding: '6px', background: 'transparent', border: '1px solid var(--ls-glass-border)',
+        borderRadius: 'var(--ls-radius-sm)', color: 'var(--ls-text-muted)', fontFamily: 'var(--ls-font-body)',
+        fontSize: '11px', cursor: 'pointer', minHeight: '32px' } }, ['🗑️ Empty Trash']),
+    ]));
   }
 
   // Flat rendering for: trash, search, date filter
   if (isTrash || currentSearch || currentDateFilter) {
-    for (const note of filtered) {
-      html += renderNoteItem(note, isTrash);
-    }
+    for (const note of filtered) parts.push(renderNoteItem(note, isTrash));
   } else {
     // Grouped rendering
     const pinned = filtered.filter(n => n.pinned);
     const unpinned = filtered.filter(n => !n.pinned);
 
     if (pinned.length > 0) {
-      html += buildGroupHeader('pinned', 'Pinned', pinned.length);
-      html += `<div class="date-group-body" data-group="pinned">`;
-      for (const note of pinned) html += renderNoteItem(note, false);
-      html += `</div>`;
+      parts.push(buildGroupHeader('pinned', 'Pinned', pinned.length));
+      parts.push(h('div', { className: 'date-group-body', dataset: { group: 'pinned' } }, pinned.map(n => renderNoteItem(n, false))));
     }
 
     // Group unpinned by date bucket
@@ -385,14 +391,12 @@ function renderNotesList() {
 
     const sortedBuckets = [...bucketMap.entries()].sort((a, b) => a[1].order - b[1].order);
     for (const [key, bucket] of sortedBuckets) {
-      html += buildGroupHeader(key, bucket.label, bucket.notes.length);
-      html += `<div class="date-group-body" data-group="${escapeHtml(key)}">`;
-      for (const note of bucket.notes) html += renderNoteItem(note, false);
-      html += `</div>`;
+      parts.push(buildGroupHeader(key, bucket.label, bucket.notes.length));
+      parts.push(h('div', { className: 'date-group-body', dataset: { group: key } }, bucket.notes.map(n => renderNoteItem(n, false))));
     }
   }
 
-  dom.notesList.innerHTML = html;
+  dom.notesList.replaceChildren(...parts);
 
   // Bind empty trash
   if (isTrash) {
@@ -463,15 +467,6 @@ function renderTagFilters() {
   }
 
   dom.sidebarTags.style.display = '';
-  let html = '';
-  for (const tag of tags) {
-    const tc = tagColor(tag);
-    const active = currentTagFilter === tag;
-    html += `<button class="tag-filter${active ? ' active' : ''}" data-tag="${escapeHtml(tag)}"
-      style="${active ? `border-color:${tc.color};color:${tc.color}` : ''}"
-    >${escapeHtml(tag)}</button>`;
-  }
-
   dom.tagFilterList.replaceChildren();
   for (const tag of tags) {
     const tc = tagColor(tag);
@@ -568,6 +563,7 @@ async function selectNote(id) {
   dom.markdownPreview.setAttribute('data-font', contentFont);
 
   dom.btnPin.classList.toggle('active', entry.pinned);
+  dom.btnPin.setAttribute('aria-pressed', String(!!entry.pinned));
   renderCategoryPills();
   renderCurrentTags();
   updateWordCount();
@@ -575,8 +571,7 @@ async function selectNote(id) {
 
   // Preview state
   if (showPreview) {
-    // SAFETY: renderMarkdown produces sanitized HTML from user's own notes
-    dom.markdownPreview.innerHTML = renderMarkdown(activeContent);
+    dom.markdownPreview.replaceChildren(renderMarkdown(activeContent));
     dom.markdownPreview.style.display = '';
     dom.noteContent.style.display = 'none';
     dom.btnPreview.classList.add('active');
@@ -737,27 +732,23 @@ async function openVersionDrawer() {
   dom.noteContent.readOnly = true;
 
   if (versions.length === 0) {
-    // SAFETY: Static content only, no user data
-    dom.versionList.innerHTML = `<div class="empty-state">
-      <span class="emoji">🕐</span>
-      <span>No versions yet</span>
-      <span style="font-size:10px">Snapshots are saved every 2 minutes</span>
-    </div>`;
+    dom.versionList.replaceChildren(h('div', { className: 'empty-state' }, [
+      h('span', { className: 'emoji' }, ['🕐']),
+      h('span', {}, ['No versions yet']),
+      h('span', { style: { fontSize: '10px' } }, ['Snapshots are saved every 2 minutes']),
+    ]));
     return;
   }
 
-  let html = '';
+  const items = [];
   for (let i = versions.length - 1; i >= 0; i--) {
     const v = versions[i];
-    const wc = wordCount(v.content);
-    html += `<div class="version-item" data-idx="${i}">
-      <div class="version-item-label">Version ${i + 1}</div>
-      <div class="version-item-meta">${formatDate(v.ts)} · ${wc} words</div>
-    </div>`;
+    items.push(h('div', { className: 'version-item', dataset: { idx: String(i) } }, [
+      h('div', { className: 'version-item-label' }, [`Version ${i + 1}`]),
+      h('div', { className: 'version-item-meta' }, [`${formatDate(v.ts)} · ${wordCount(v.content)} words`]),
+    ]));
   }
-
-  // SAFETY: Only numeric index, formatDate output, and word count — no raw user strings
-  dom.versionList.innerHTML = html;
+  dom.versionList.replaceChildren(...items);
 }
 
 function closeVersionDrawer() {
@@ -773,8 +764,7 @@ function closeVersionDrawer() {
     dom.noteContent.value = activeContent;
     updateWordCount();
     if (showPreview) {
-      // SAFETY: renderMarkdown produces sanitized HTML from user's own notes
-      dom.markdownPreview.innerHTML = renderMarkdown(activeContent);
+      dom.markdownPreview.replaceChildren(renderMarkdown(activeContent));
     }
   }
   previewingVersion = null;
@@ -790,8 +780,7 @@ async function previewVersion(idx) {
   dom.noteContent.value = v.content;
   updateWordCount();
   if (showPreview) {
-    // SAFETY: renderMarkdown produces sanitized HTML from user's own notes
-    dom.markdownPreview.innerHTML = renderMarkdown(v.content);
+    dom.markdownPreview.replaceChildren(renderMarkdown(v.content));
   }
 
   // Highlight
@@ -824,8 +813,7 @@ async function previewVersion(idx) {
 function togglePreview() {
   showPreview = !showPreview;
   if (showPreview) {
-    // SAFETY: renderMarkdown produces sanitized HTML from user's own notes
-    dom.markdownPreview.innerHTML = renderMarkdown(dom.noteContent.value);
+    dom.markdownPreview.replaceChildren(renderMarkdown(dom.noteContent.value));
     dom.markdownPreview.style.display = '';
     dom.noteContent.style.display = 'none';
     dom.btnPreview.classList.add('active');
@@ -899,31 +887,34 @@ function fuzzyScore(query, text) {
   return qi === q.length ? score : 0;
 }
 
+/** Search highlight as nodes: matched characters wrapped in <span class="fuzzy-match">. */
 function fuzzyHighlight(query, text) {
-  if (!query || !text) return escapeHtml(text);
+  if (!query || !text) return [text || ''];
   const q = query.toLowerCase();
   const t = text.toLowerCase();
+  const mark = (s) => h('span', { className: 'fuzzy-match' }, [s]);
 
   // For exact substring, highlight the substring
   const idx = t.indexOf(q);
   if (idx >= 0) {
-    return escapeHtml(text.slice(0, idx)) +
-      '<span class="fuzzy-match">' + escapeHtml(text.slice(idx, idx + q.length)) + '</span>' +
-      escapeHtml(text.slice(idx + q.length));
+    return [text.slice(0, idx), mark(text.slice(idx, idx + q.length)), text.slice(idx + q.length)].filter(Boolean);
   }
 
   // Character-by-character fuzzy highlight
+  const out = [];
+  let plain = '';
   let qi = 0;
-  let result = '';
   for (let i = 0; i < text.length; i++) {
     if (qi < q.length && t[i] === q[qi]) {
-      result += '<span class="fuzzy-match">' + escapeHtml(text[i]) + '</span>';
+      if (plain) { out.push(plain); plain = ''; }
+      out.push(mark(text[i]));
       qi++;
     } else {
-      result += escapeHtml(text[i]);
+      plain += text[i];
     }
   }
-  return result;
+  if (plain) out.push(plain);
+  return out;
 }
 
 // ── Sparkle Effect ───────────────────────────────────────────
@@ -1263,38 +1254,14 @@ async function renderBacklinks() {
   }
 }
 
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  if (toggle && menu) {
-    toggle.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      menu.classList.remove('open');
-    });
-    document.addEventListener('click', () => menu.classList.remove('open'));
-  }
-  chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
-    if (!theme && darkMode) theme = 'dark';
-    applyTheme(theme || 'retro');
-  });
-})();
+// Theme dropdown: the shared LoveSpark menu button (../lib/lovespark-theme.js, loaded
+// before this module): Change Theme menu, arrow keys, Escape, aria-expanded.
+// Older versions stored a darkMode flag instead of a theme; carry it over once.
+function applyTheme(t) { LoveSparkTheme.apply(t); }
+chrome.storage.local.get(['theme', 'darkMode'], async ({ theme, darkMode }) => {
+  if (!theme && darkMode) await chrome.storage.local.set({ theme: 'dark' });
+  LoveSparkTheme.init();
+});
 
 // ── Mini Calendar ────────────────────────────────────────────
 
@@ -1340,6 +1307,7 @@ function renderCalendar() {
   const prev = document.createElement('button');
   prev.className = 'cal-nav';
   prev.textContent = '‹';
+  prev.setAttribute('aria-label', 'Previous month');
   prev.addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
 
   const monthLabel = document.createElement('span');
@@ -1349,6 +1317,7 @@ function renderCalendar() {
   const next = document.createElement('button');
   next.className = 'cal-nav';
   next.textContent = '›';
+  next.setAttribute('aria-label', 'Next month');
   next.addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
 
   header.appendChild(prev);
@@ -1405,6 +1374,7 @@ let templateDropdownOpen = false;
 
 function toggleTemplateDropdown() {
   templateDropdownOpen = !templateDropdownOpen;
+  document.getElementById('btnNewDropdown')?.setAttribute('aria-expanded', String(templateDropdownOpen));
   const dd = document.getElementById('templateDropdown');
   if (!dd) return;
 
@@ -1430,6 +1400,7 @@ function toggleTemplateDropdown() {
     item.addEventListener('click', async () => {
       dd.style.display = 'none';
       templateDropdownOpen = false;
+      document.getElementById('btnNewDropdown')?.setAttribute('aria-expanded', String(templateDropdownOpen));
       const entry = await createFromTemplate(t.id);
       if (entry) {
         index = await getStorage().loadIndex();
@@ -1450,7 +1421,7 @@ const COMMANDS = [
   { id: 'daily',        emoji: '📋', label: 'Daily Brain Dump',  shortcut: 'Cmd+D',       action: () => handleDaily() },
   { id: 'preview',      emoji: '👁', label: 'Toggle Preview',    shortcut: 'Cmd+P',       action: () => { if (activeNoteId) togglePreview(); } },
   { id: 'focus',        emoji: '🧘', label: 'Distraction Free',  shortcut: 'Cmd+Shift+F', action: () => { if (activeNoteId) toggleDistractionFree(); } },
-  { id: 'cycle-theme',  emoji: '🎨', label: 'Change Theme',        shortcut: '',             action: () => { const m = document.getElementById('themeMenu'); if (m) m.classList.toggle('open'); } },
+  { id: 'cycle-theme',  emoji: '🎨', label: 'Change Theme',        shortcut: '',             action: () => { const b = document.getElementById('themeToggle'); if (b) b.click(); } },
   { id: 'export-note',  emoji: '📄', label: 'Export Note',       shortcut: 'Cmd+E',       action: () => handleExportNote() },
   { id: 'export-all',   emoji: '📦', label: 'Export All as ZIP', shortcut: '',             action: () => handleExportAll() },
   { id: 'import',       emoji: '📥', label: 'Import Notes',      shortcut: '',             action: () => dom.importInput.click() },
@@ -1687,6 +1658,7 @@ function bindEvents() {
   document.addEventListener('click', (e) => {
     if (templateDropdownOpen && !e.target.closest('.btn-new-wrap')) {
       templateDropdownOpen = false;
+      document.getElementById('btnNewDropdown')?.setAttribute('aria-expanded', String(templateDropdownOpen));
       document.getElementById('templateDropdown').style.display = 'none';
     }
   });
@@ -2053,6 +2025,7 @@ async function handleTogglePin() {
   if (!result.success) { toast(result.error); return; }
   index = await getStorage().loadIndex();
   dom.btnPin.classList.toggle('active', result.pinned);
+  dom.btnPin.setAttribute('aria-pressed', String(!!result.pinned));
   renderCategoryNav();
   renderNotesList();
 }

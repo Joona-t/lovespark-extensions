@@ -155,6 +155,128 @@ def probe_notes_signin(base=None):
         report(name, "OK", "no identity API, no oauth2 block, sync area hidden")
 
 
+def _notes_popup(ctx, width=360):
+    ext_id = extension_id(ctx, 8)
+    if not ext_id:
+        return None
+    page = ctx.new_page()
+    page.set_viewport_size({"width": width, "height": 600})
+    page.goto(f"chrome-extension://{ext_id}/popup/popup.html", wait_until="load")
+    page.wait_for_timeout(900)
+    return page
+
+
+MENU_STATE_JS = """() => {
+    const t = document.getElementById('themeToggle'), m = document.getElementById('themeMenu');
+    const a = document.activeElement;
+    return {open: !!m && m.classList.contains('open') && getComputedStyle(m).display !== 'none',
+            expanded: t && t.getAttribute('aria-expanded'),
+            focus: a === t ? 'trigger' : (a && a.classList.contains('theme-option') ? 'option:' + a.dataset.theme : (a ? a.tagName : 'none')),
+            theme: [...document.body.classList].find(c => c.startsWith('theme-')) || ''};
+}"""
+
+
+def probe_notes_theme_keyboard(base=None):
+    """2026-12-05 (Notes 1.0.45): the popup's own theme script opened the menu on click
+    only: no aria-expanded updates, no arrow keys, Escape did nothing, focus stayed on
+    the trigger. The shared LoveSpark menu button (lib/lovespark-theme.js, commit
+    75c7ca1) replaces it. Same key sequence as probe_sharedlib.py."""
+    name = "notes popup theme menu works by keyboard"
+    ext = ext_dir("notes")
+    with browser(ext) as (ctx, _):
+        page = _notes_popup(ctx)
+        if page is None:
+            report(name, "SKIP", "service worker did not start")
+            return
+        closed = {"open": None, "expanded": None, "focus": "popup closed", "theme": ""}
+        s = lambda: closed if page.is_closed() else page.evaluate(MENU_STATE_JS)  # noqa: E731
+
+        def press(key):
+            if not page.is_closed():
+                try:
+                    page.keyboard.press(key)
+                    page.wait_for_timeout(150)
+                except Exception:  # noqa: BLE001 (the popup closing itself is the finding)
+                    pass
+
+        page.focus("#themeToggle"); press("Enter"); a = s()
+        press("ArrowDown"); b = s()
+        press("Enter"); c = s()
+        if not page.is_closed():
+            page.focus("#themeToggle")
+        press("ArrowDown"); d = s()
+        press("Escape"); e = s()
+        if not page.is_closed():
+            page.close()
+    trail = (f"Enter: open={a['open']} focus={a['focus']}; ArrowDown: focus={b['focus']}; "
+             f"Enter: {c['theme']} open={c['open']} focus={c['focus']}; ArrowDown: open={d['open']}; "
+             f"Escape: open={e['open']} focus={e['focus']} aria-expanded={e['expanded']}")
+    ok = (all(x is not closed for x in (a, b, c, d, e)) and a["open"] and a["focus"].startswith("option:") and a["expanded"] == "true"
+          and b["focus"].startswith("option:") and b["focus"] != a["focus"]
+          and c["theme"] == "theme-" + b["focus"].split(":", 1)[1] and not c["open"] and c["focus"] == "trigger"
+          and d["open"] and d["focus"].startswith("option:")
+          and not e["open"] and e["focus"] == "trigger" and e["expanded"] == "false")
+    report(name, "OK" if ok else "DEFECT", trail)
+
+
+def probe_notes_no_sideways(base=None):
+    """2026-12-05 (Notes 1.0.45): popup body was 380 px wide, so at the 360 px popup
+    width the page scrolled sideways and the header's last button sat off screen
+    (sweep: sideways scroll, 'Open full app' offscreen)."""
+    name = "notes popup has no sideways scroll at 360 px"
+    ext = ext_dir("notes")
+    with browser(ext) as (ctx, _):
+        page = _notes_popup(ctx)
+        if page is None:
+            report(name, "SKIP", "service worker did not start")
+            return
+        r = page.evaluate("""() => {
+            const de = document.documentElement;
+            const off = [...document.querySelectorAll('button, textarea, input, a[href]')]
+              .filter(e => { const b = e.getBoundingClientRect(); return b.width > 0 && (b.right > innerWidth + 0.5 || b.left < -0.5); })
+              .map(e => e.id || e.className || e.tagName);
+            return {scrollW: de.scrollWidth, clientW: de.clientWidth, off};
+        }""")
+        page.close()
+    if r["scrollW"] > r["clientW"] or r["off"]:
+        report(name, "DEFECT", f"content {r['scrollW']} px in a {r['clientW']} px popup; off screen: {r['off'][:4]}")
+    else:
+        report(name, "OK", f"content {r['scrollW']} px fits {r['clientW']} px; no control off screen")
+
+
+def probe_notes_markdown(base=None):
+    """findings/lovespark-notes.md P1 (markdown bug): highlightCode ran its number rule
+    over escaped HTML, so `'hi'` in a js code block showed as `&#39;hi&#39;`. 1.0.45
+    builds the preview from DOM nodes and highlights the raw text. Also checks that a
+    note's markup stays text (no element is created from note content)."""
+    name = "notes markdown preview keeps quotes and never turns note text into markup"
+    ext = ext_dir("notes")
+    md = "```js\nconst a = 'hi'; // 42\n```\n**bold** <img src=x onerror=alert(1)> [[Page]]"
+    with browser(ext) as (ctx, _):
+        ext_id = extension_id(ctx, 8)
+        if not ext_id:
+            report(name, "SKIP", "service worker did not start")
+            return
+        page = ctx.new_page()
+        page.goto(f"chrome-extension://{ext_id}/app/app.html", wait_until="load")
+        r = page.evaluate("""async (md) => {
+            const { renderMarkdown } = await import(chrome.runtime.getURL('shared/markdown.js'));
+            const out = renderMarkdown(md);
+            const box = document.createElement('div');
+            if (typeof out === 'string') box.innerHTML = out; else box.appendChild(out);
+            const code = box.querySelector('pre code');
+            return {code: code ? code.textContent.trim() : null,
+                    strings: [...box.querySelectorAll('.hl-string')].map(e => e.textContent),
+                    img: box.querySelectorAll('img').length,
+                    bold: (box.querySelector('strong') || {}).textContent || null,
+                    wiki: (box.querySelector('.wiki-link') || {dataset: {}}).dataset.link || null};
+        }""", md)
+        page.close()
+    good = (r["code"] == "const a = 'hi'; // 42" and r["strings"] == ["'hi'"] and r["img"] == 0
+            and r["bold"] == "bold" and r["wiki"] == "Page")
+    report(name, "OK" if good else "DEFECT", json.dumps(r, ensure_ascii=False)[:200])
+
+
 # ─── Aaron ────────────────────────────────────────────────────────────────────
 
 def aaron_page(doi: str) -> str:
@@ -317,6 +439,9 @@ PROBES = {
     "reddit-old": probe_reddit_old,
     "notes-fonts": probe_notes_fonts,
     "notes-signin": probe_notes_signin,
+    "notes-theme-keyboard": probe_notes_theme_keyboard,
+    "notes-no-sideways": probe_notes_no_sideways,
+    "notes-markdown": probe_notes_markdown,
     "aaron-click": probe_aaron_click,
     "aaron-failure": probe_aaron_failure,
     "blossom-base-css": probe_blossom_base_css,

@@ -1,0 +1,6 @@
+# Notes & Checklists - per-extension build excludes (honoured by scripts/build-zips.sh)
+# Not part of the extension: the standalone web prototype (it also loads Google Fonts)
+# and planning notes. Matches the 2026-10-02 package, which shipped without them.
+/index.html
+/plan.md
+/research.md
