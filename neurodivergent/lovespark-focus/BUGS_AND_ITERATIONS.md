@@ -1,5 +1,13 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.1.48 — A blocked site already open in a tab is blocked when the session starts
+
+**Problem:** Start a focus session with a blocked site open in a tab: the tab stayed usable until it was reloaded or left.
+**Root cause:** the only enforcement is the network rule (`declarativeNetRequest`, `main_frame`), which acts on new page requests; a tab already showing the page makes none. Found by sweeping the fleet for the cause fixed in Focus Blossom 1.0.52 the same day.
+**Fix:** `enableSiteBlocking()` ends with `redirectOpenTabs(domains)`: the open tabs are looked at once (`tab.pendingUrl || tab.url`) and those on a blocked domain or its subdomains go to `blocked.html` (same matching as the rule's `requestDomains`). No new permission; nothing is stored. PRIVACY.md and the listing's `<all_urls>` text say so.
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_focus.py pomo-open-tab`: DEFECT on 1.1.47 (3 s after the session started, the open tab is still on example.com), OK on 1.1.48 (the tab on example.com on the block page, the tab on other.test left alone); the other 11 Pomodoro probes OK.
+**Files:** `background.js`, `manifest.json` (1.1.47 -> 1.1.48), `PRIVACY.md`, `CWS-LISTING.md`, `SUBMIT.md`; `tools/fleet-test/probe_focus.py`.
+
 ## 2026-05-26: ITER-039 — UX fixes pack + Sparky gradient theme import (v1.1.39)
 
 **Problem:** Five user-reported gaps:

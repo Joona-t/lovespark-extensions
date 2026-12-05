@@ -1,6 +1,6 @@
 # Privacy Policy — Pomodoro Focus Timer & ADHD Study Tool by LoveSpark
 
-**Effective date:** 2026-12-05 · **Applies to extension version:** 1.1.47
+**Effective date:** 2026-12-05 · **Applies to extension version:** 1.1.48
 
 Pomodoro Focus Timer & ADHD Study Tool by LoveSpark ("the extension") is a free, open-source, privacy-first browser extension. It is built on the LoveSpark principle that your data is yours alone. **We do not collect, transmit, sell, or share any of your data — ever.** Everything the extension remembers stays on your own device.
 
@@ -50,7 +50,7 @@ No permission is used for anything beyond the focus-timer purpose described abov
 
 ## Host Permissions
 
-The extension requests `<all_urls>` (access to all sites). This is required for **one reason only**: so the site-blocking feature can block *any* website you choose to add to your block list. Because you might block any site on the web, the blocking rules must be able to apply to any address — there is no way to know your chosen sites in advance.
+The extension requests `<all_urls>` (access to all sites). This is required for **one reason only**: so the site-blocking feature can block *any* website you choose to add to your block list. Because you might block any site on the web, the blocking rules must be able to apply to any address — there is no way to know your chosen sites in advance. So that a block also holds in a tab that was already open on a blocked site, the extension looks once at the addresses of your open tabs at the moment blocking comes on (a focus session starts, or the block list changes during one), compares their host names with your block list, in memory, and sends a matching tab to the block page. The addresses are not stored, logged or sent, and tabs are not watched after that.
 
 **What this access is used for:**
 
