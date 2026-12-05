@@ -1,5 +1,15 @@
 # Bugs & Iterations
 
+## 2026-12-05 — v1.0.52 — A block also holds in a tab already open on the site
+
+**Problem:** Blocking a site left every tab already open on it usable: you could keep scrolling the site you had just blocked until you reloaded or followed a link.
+**Root cause:** the only enforcement was the network rule (`declarativeNetRequest`, `main_frame`), and a network rule acts on new page requests. A tab that is already showing the page makes none. Open pull request 13 (2026-11-03) had the fix and was never merged; the audit of 2026-12-05 did not list open pull requests, so 1.0.50 and 1.0.51 were built without it.
+**Fix (the first part of pull request 13, written onto 1.0.51's code by hand):** `redirectOpenTabs(gardens)` looks at the open tabs once (`tab.pendingUrl || tab.url`) and sends those on a blocked domain or its subdomains to the block page (`blockedDomainFor`, the same matching as the network rule, never a lookalike). It runs wherever a block comes on: at the end of `blockSite()`, and at the end of `syncBlockingRules()`, which covers a backup import and browser start. No new permission: `<all_urls>` host access already lets the worker read a tab's address. Nothing is stored; PRIVACY.md, the store listing's permission text and CWS-LISTING.md say what the comparison does.
+**Blast radius (same root cause, another path):** a backup import can add a garden that is blocked. The first version of this port redirected tabs only in `blockSite()`, so an imported block still left open tabs usable; the probe `blossom-import-open-tab` was written for it and failed on that version.
+**Not taken from pull request 13:** its `tabs.onUpdated` listener (compare every tab's address with the block list on every address change). The case given for it, a page restored by Back from the back/forward cache, did not reproduce: with the cache switched on in the test browser and a control page shown to come back from it, Back to a site blocked meanwhile already landed on the block page on 1.0.51. In-app navigation cannot move a tab onto another host. The listener would wake the service worker on every address change in every tab, and the privacy text would have to say that every address is compared; without it the extension looks at tabs only at the moment a block comes on.
+**Verified:** headless Chromium 149, `tools/fleet-test/probe_focus.py`. On 1.0.51: `blossom-open-tab` DEFECT (3 s after blocking news.test the open tabs on news.test and m.news.test are still on it), `blossom-history-back` OK. On the first version of the port: `blossom-import-open-tab` DEFECT. On 1.0.52: all 12 Focus Blossom probes OK (the three above and the nine of 1.0.51); `probe_oct_b.py blossom-base-css blossom-theme-js` OK. `ls-check`: see the commit message.
+**Files:** `background.js`, `manifest.json` (1.0.51 -> 1.0.52), `CHANGELOG.md`, `PRIVACY.md`, `cws-listing.json`, `CWS-LISTING.md`, `SUBMIT.md`; `tools/fleet-test/probe_focus.py`.
+
 ## 2026-12-05 — v1.0.50 — October 2026 package brought into git
 
 **Problem:** The package built on 2026-10-02 (`focus-blossom-website-blocker-1.0.49-chrome.zip`) was made outside git and never uploaded.

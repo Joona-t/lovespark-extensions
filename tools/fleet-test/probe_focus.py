@@ -54,18 +54,28 @@ def report(name: str, verdict: str, detail: str):
 
 
 @contextmanager
-def browser(ext: Path, tz: str | None = None):
+def browser(ext: Path, tz: str | None = None, bfcache_hosts: list[str] | None = None):
     """common.browser, plus an optional time zone for the whole browser (service worker
-    included), which Playwright's per-page timezone_id does not reach."""
+    included), which Playwright's per-page timezone_id does not reach.
+
+    bfcache_hosts: Playwright starts Chromium with the back/forward cache switched off
+    (--disable-back-forward-cache), so a probe about a page restored by Back cannot fail
+    in the default browser. With this list the flag is left out and the named hosts
+    resolve to 127.0.0.1, to be served by a real local server (a routed page is not
+    cached either)."""
     with tempfile.TemporaryDirectory(prefix="ls-focus-") as profile, sync_playwright() as pw:
         env = dict(os.environ)
         if tz:
             env["TZ"] = tz
+        args = ["--no-first-run", "--no-default-browser-check", "--mute-audio",
+                f"--disable-extensions-except={ext}", f"--load-extension={ext}"]
+        extra = {}
+        if bfcache_hosts:
+            args.append("--host-resolver-rules=" + ", ".join(f"MAP {h} 127.0.0.1" for h in bfcache_hosts))
+            extra["ignore_default_args"] = ["--disable-back-forward-cache"]
         ctx = pw.chromium.launch_persistent_context(
-            profile, channel="chromium", headless=True, env=env,
-            args=["--no-first-run", "--no-default-browser-check", "--mute-audio",
-                  f"--disable-extensions-except={ext}", f"--load-extension={ext}"],
-            viewport={"width": 1280, "height": 800},
+            profile, channel="chromium", headless=True, env=env, args=args,
+            viewport={"width": 1280, "height": 800}, **extra,
         )
         try:
             yield ctx
@@ -282,6 +292,32 @@ def probe_pomo_link_block():
         report(name, "OK", f"link click landed on {url.split('/')[-1]}")
     else:
         report(name, "DEFECT", f"link click landed on {url} ({'; '.join(failed) or 'no failed request'})")
+
+
+def probe_pomo_open_tab():
+    """Same root cause as blossom-open-tab (2026-12-05): the network rule acts on new
+    page requests, so a blocked site already open in a tab when a focus session starts
+    stays usable until it is reloaded."""
+    name = "pomodoro: starting a session also blocks the tab already open on a blocked site"
+    with browser(ext_dir("pomodoro")) as ctx:
+        ext_id = extension_id(ctx, 8)
+        if not ext_id:
+            return report(name, "SKIP", "service worker did not start")
+        serve_hosts(ctx, ["example.com", "other.test"])
+        tabs = {}
+        for h in ("example.com", "other.test"):
+            tabs[h] = ctx.new_page()
+            try_goto(tabs[h], f"https://{h}/page")
+        page = ext_page(ctx, ext_id)
+        _pomo_start(page, {"siteBlockingEnabled": True, "blockedSites": ["example.com"], "focusDuration": 25})
+        res = {h: _wait_block(t, 3000 if h != "other.test" else 500) for h, t in tabs.items()}
+        urls = {h: t.url[:60] for h, t in tabs.items()}
+    if res["other.test"]:
+        report(name, "DEFECT", f"a tab on another site was sent to the block page: {urls}")
+    elif not res["example.com"]:
+        report(name, "DEFECT", f"3 s after the session started, the open tab is still on the blocked site: {urls}")
+    else:
+        report(name, "OK", f"the open tab on example.com moved to the block page; other.test left alone")
 
 
 def probe_pomo_go_back():
@@ -707,6 +743,130 @@ def probe_blossom_lookalike():
         report(name, "OK", f"blocked: {res}")
 
 
+def _wait_block(tab, timeout_ms: int = 3000) -> bool:
+    import time
+    end = time.time() + timeout_ms / 1000
+    while time.time() < end:
+        if landed_on_block(tab):
+            return True
+        tab.wait_for_timeout(100)
+    return landed_on_block(tab)
+
+
+def probe_blossom_open_tab():
+    """Open pull request 13 (2026-11-03, never merged, not seen by the December audit):
+    the network rule only fires on a new main-frame request, so a tab already open on a
+    site stays usable after the site is blocked."""
+    name = "focus-blossom: blocking a site also blocks the tab already open on it"
+    with browser(ext_dir("blossom")) as ctx:
+        ext_id = extension_id(ctx, 8)
+        if not ext_id:
+            return report(name, "SKIP", "service worker did not start")
+        serve_hosts(ctx, ["news.test", "m.news.test", "other.test"])
+        tabs = {}
+        for h in ("news.test", "m.news.test", "other.test"):
+            tabs[h] = ctx.new_page()
+            try_goto(tabs[h], f"https://{h}/page")
+        _bl_setup(ctx, ext_id, ["news.test"], "high").close()
+        res = {h: _wait_block(t, 3000 if h != "other.test" else 500) for h, t in tabs.items()}
+    if res["other.test"]:
+        report(name, "DEFECT", f"a tab on another site was sent to the block page: {res}")
+    elif not (res["news.test"] and res["m.news.test"]):
+        report(name, "DEFECT", f"3 s after blocking news.test the open tabs are still on it (on the block page: {res})")
+    else:
+        report(name, "OK", f"open tabs on news.test and m.news.test moved to the block page; other.test left alone ({res})")
+
+
+def probe_blossom_import_open_tab():
+    """Same root cause as blossom-open-tab, another path: a backup import can add a garden
+    that is blocked, and the network rule alone leaves a tab already open on it usable."""
+    name = "focus-blossom: importing a blocked garden also blocks the tab already open on it"
+    with browser(ext_dir("blossom")) as ctx:
+        ext_id = extension_id(ctx, 8)
+        if not ext_id:
+            return report(name, "SKIP", "service worker did not start")
+        serve_hosts(ctx, ["news.test", "other.test"])
+        tabs = {}
+        for h in ("news.test", "other.test"):
+            tabs[h] = ctx.new_page()
+            try_goto(tabs[h], f"https://{h}/page")
+        s = ext_page(ctx, ext_id, "settings.html")
+        r = s.evaluate("""() => chrome.runtime.sendMessage({type: 'importData', data: {gardens: {
+            'news.test': {domain: 'news.test', isBlocked: true, totalBlockedMs: 0, growthStage: 0, flowerType: 1}}}})""")
+        res = {h: _wait_block(t, 3000 if h != "other.test" else 500) for h, t in tabs.items()}
+        s.close()
+    if not (r or {}).get("ok"):
+        report(name, "SKIP", f"the import was refused: {r}")
+    elif res["other.test"]:
+        report(name, "DEFECT", f"a tab on another site was sent to the block page: {res}")
+    elif not res["news.test"]:
+        report(name, "DEFECT", f"3 s after importing news.test as blocked, the open tab is still on it ({res})")
+    else:
+        report(name, "OK", f"the open tab on news.test moved to the block page; other.test left alone ({res})")
+
+
+def probe_blossom_history_back():
+    """Same pull request: a page kept in the back/forward cache comes back without a
+    network request, so the network rule never sees it. Block the site while the tab is
+    elsewhere, then press Back. Needs a browser with the back/forward cache on and pages
+    from a real server (see browser()); the page records whether it really came from the
+    cache, and the probe says SKIP when it did not."""
+    import http.server
+    import socketserver
+    import threading
+    name = "focus-blossom: Back to a cached page of a blocked site is blocked"
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            body = (b"<!doctype html><title>t</title><h1>page</h1><script>"
+                    b"addEventListener('pageshow', e => { if (e.persisted) document.title = 'from-cache'; });"
+                    b"</script>")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    socketserver.TCPServer.allow_reuse_address = True
+    with socketserver.ThreadingTCPServer(("127.0.0.1", 0), H) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        port = srv.server_address[1]
+        try:
+            with browser(ext_dir("blossom"), bfcache_hosts=["news.test", "other.test", "control.test"]) as ctx:
+                ext_id = extension_id(ctx, 8)
+                if not ext_id:
+                    return report(name, "SKIP", "service worker did not start")
+                # Control: does this browser restore a page from the cache at all?
+                ctl = ctx.new_page()
+                try_goto(ctl, f"http://control.test:{port}/a")
+                try_goto(ctl, f"http://other.test:{port}/")
+                ctl.go_back(wait_until="commit", timeout=8000)
+                ctl.wait_for_timeout(500)
+                cache_works = ctl.title() == "from-cache"
+                ctl.close()
+                tab = ctx.new_page()
+                try_goto(tab, f"http://news.test:{port}/article")
+                try_goto(tab, f"http://other.test:{port}/")
+                _bl_setup(ctx, ext_id, ["news.test"], "high").close()
+                try:
+                    tab.go_back(wait_until="commit", timeout=8000)
+                except Exception:  # noqa: BLE001
+                    pass
+                blocked = _wait_block(tab, 3000)
+                url = tab.url
+        finally:
+            srv.shutdown()
+    if not cache_works:
+        report(name, "SKIP", f"this browser did not restore the control page from the back/forward cache (Back on the blocked site: {'blocked' if blocked else url})")
+    elif blocked:
+        report(name, "OK", "Back landed on the block page (the browser restores pages from the back/forward cache: control page did)")
+    else:
+        report(name, "DEFECT", f"Back restored the blocked site and it stayed: {url}")
+
+
 def probe_blossom_popup_height():
     """Sweep note: Focus Blossom's popup content was 816 px tall."""
     name = "focus-blossom: popup within 520 px, body scrolls"
@@ -736,6 +896,7 @@ PROBES = {
     "pomo-blocking-off": probe_pomo_blocking_off,
     "pomo-lookalike": probe_pomo_lookalike,
     "pomo-link-block": probe_pomo_link_block,
+    "pomo-open-tab": probe_pomo_open_tab,
     "pomo-go-back": probe_pomo_go_back,
     "pomo-badge-messages": probe_pomo_badge_messages,
     "pomo-auto-start": probe_pomo_auto_start,
@@ -750,6 +911,9 @@ PROBES = {
     "blossom-high-legit": probe_blossom_high_legit,
     "blossom-lookalike": probe_blossom_lookalike,
     "blossom-popup-height": probe_blossom_popup_height,
+    "blossom-open-tab": probe_blossom_open_tab,
+    "blossom-import-open-tab": probe_blossom_import_open_tab,
+    "blossom-history-back": probe_blossom_history_back,
 }
 
 
