@@ -1,6 +1,6 @@
 # Privacy Policy — Pomodoro Focus Timer & ADHD Study Tool by LoveSpark
 
-**Effective date:** 2026-12-05 · **Applies to extension version:** 1.1.48
+**Effective date:** 2026-12-05 · **Applies to extension version:** 1.1.49
 
 Pomodoro Focus Timer & ADHD Study Tool by LoveSpark ("the extension") is a free, open-source, privacy-first browser extension. It is built on the LoveSpark principle that your data is yours alone. **We do not collect, transmit, sell, or share any of your data — ever.** Everything the extension remembers stays on your own device.
 
