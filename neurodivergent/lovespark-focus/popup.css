@@ -20,6 +20,11 @@
   --ls-white: #FFFFFF;
   --ls-text-dark: #5C1A36;
   --ls-text-muted: #9E4D6E;
+  /* Quiet text (footer, completed tasks): reaches 4.5:1 on this theme's page and
+     cards. The gradient themes run from light to dark, where no one colour can, so
+     there the quiet text sits on its own surface. */
+  --ls-quiet-text: #662242;
+  --ls-quiet-surface: transparent;
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 69, 124, 0.3);
   --ls-glow-strong: 0 0 24px rgba(232, 69, 124, 0.45);
@@ -213,10 +218,19 @@ body {
   gap: 4px;
 }
 
+/* Gradient themes: the section sits on its own surface (see --ls-quiet-surface). */
+body.theme-pink .completed-section,
+body.theme-orange .completed-section,
+body.theme-warmBrown .completed-section {
+  background: var(--ls-quiet-surface);
+  border-radius: var(--ls-radius-sm);
+  padding: 2px 8px;
+}
+
 .completed-toggle {
   background: none;
   border: none;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   font-family: inherit;
   font-size: 10px;
   cursor: pointer;
@@ -238,8 +252,6 @@ body {
 
 .completed-toggle-arrow.open { transform: rotate(90deg); }
 
-.completed-count { opacity: 0.7; }
-
 .completed-list {
   display: flex;
   flex-direction: column;
@@ -258,7 +270,7 @@ body {
   align-items: center;
   gap: 6px;
   font-size: 11px;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   padding: 2px 0;
 }
 
@@ -273,19 +285,17 @@ body {
 .btn-clear-tasks {
   background: none;
   border: none;
-  color: var(--ls-text-muted);
+  color: var(--ls-quiet-text);
   font-family: inherit;
   font-size: 9px;
   cursor: pointer;
   padding: 2px 0;
   text-align: right;
-  opacity: 0.7;
-  transition: color 0.15s, opacity 0.15s;
+  transition: color 0.15s;
 }
 
 .btn-clear-tasks:hover {
   color: var(--ls-pink-accent);
-  opacity: 1;
 }
 
 /* ── Progress ring ───────────────────────────────────────────────────────── */
@@ -529,6 +539,8 @@ body.theme-dark {
   --ls-white: #f0e6f6;
   --ls-text-dark: #f0e6f6;
   --ls-text-muted: #9b7aac;
+  --ls-quiet-text: var(--ls-text-muted);
+  --ls-quiet-surface: transparent;
   --ls-text-white: #ffffff;
   --ls-glow: 0 0 20px rgba(255, 110, 180, 0.35), 0 0 60px rgba(255, 110, 180, 0.15);
   --ls-glow-strong: 0 0 20px #ff6eb4, 0 0 40px rgba(255, 110, 180, 0.55);
@@ -565,6 +577,8 @@ body.theme-beige {
   --ls-white: #5c4a2a;
   --ls-text-dark: #5c4a2a;
   --ls-text-muted: #8b6f47;
+  --ls-quiet-text: #735c38;
+  --ls-quiet-surface: transparent;
   --ls-text-white: #f5efe0;
   --ls-glow: 0 3px 12px rgba(74, 124, 89, 0.25);
   --ls-glow-strong: 0 3px 12px rgba(74, 124, 89, 0.4);
@@ -589,6 +603,8 @@ body.theme-slate {
   --ls-white: #ececec;
   --ls-text-dark: #ececec;
   --ls-text-muted: #9a9a9a;
+  --ls-quiet-text: var(--ls-text-muted);
+  --ls-quiet-surface: transparent;
   --ls-text-white: #ececec;
   --ls-glow: 0 2px 8px rgba(0, 0, 0, 0.25);
   --ls-glow-strong: 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -723,6 +739,8 @@ body.theme-pink {
   --ls-white: #3A1528;
   --ls-text-dark: #3A1528;
   --ls-text-muted: #B87A95;
+  --ls-quiet-text: #3A1528;
+  --ls-quiet-surface: rgba(255, 240, 245, 0.85);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 69, 124, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 69, 124, 0.5);
@@ -743,6 +761,8 @@ body.theme-orange {
   --ls-white: #2E1505;
   --ls-text-dark: #2E1505;
   --ls-text-muted: #A07040;
+  --ls-quiet-text: #2E1505;
+  --ls-quiet-surface: rgba(255, 244, 230, 0.85);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 93, 32, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 93, 32, 0.5);
@@ -763,6 +783,8 @@ body.theme-warmBrown {
   --ls-white: #F5E6D0;
   --ls-text-dark: #F5E6D0;
   --ls-text-muted: #8B7355;
+  --ls-quiet-text: #F5E6D0;
+  --ls-quiet-surface: rgba(18, 8, 4, 0.8);
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 131, 74, 0.35);
   --ls-glow-strong: 0 0 24px rgba(232, 131, 74, 0.5);

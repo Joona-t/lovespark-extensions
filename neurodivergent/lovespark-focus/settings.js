@@ -79,12 +79,23 @@ const statLongestEl     = document.getElementById('stat-longest');
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
-function msg(action, extra = {}) {
-  return chrome.runtime.sendMessage({ action, ...extra });
+// Sends a request to the service worker. If the worker cannot be reached, the failure is
+// logged with the action's name and re-thrown, so each caller decides what it means.
+async function msg(action, extra = {}) {
+  try {
+    return await chrome.runtime.sendMessage({ action, ...extra });
+  } catch (err) {
+    console.warn(`[LoveSpark Focus] ${action} failed: the background worker did not answer.`, err);
+    throw err;
+  }
 }
 
+// A setting the worker did not receive was not stored. Put every control back to what
+// storage really holds, so the page never shows a setting that was not saved.
 function saveSettings(patch) {
-  msg('UPDATE_SETTINGS', { settings: patch });
+  msg('UPDATE_SETTINGS', { settings: patch }).catch(async () => {
+    renderSettings(await chrome.storage.local.get(null));
+  });
 }
 
 function escHtml(str) {
@@ -96,7 +107,10 @@ function escHtml(str) {
 
 async function init() {
   cachedData = await msg('GET_STATE');
-  const data = cachedData;
+  renderSettings(cachedData);
+}
+
+function renderSettings(data) {
 
   // Duration inputs
   for (const [key, el] of Object.entries(durInputs)) {
@@ -268,7 +282,8 @@ soundVolume.addEventListener('input', () => {
 });
 
 testSoundBtn.addEventListener('click', () => {
-  msg('TEST_CHIME');
+  // msg() has already logged the failure; a test chime that did not play needs nothing else.
+  msg('TEST_CHIME').catch(() => {});
 });
 
 // ── Overlay ────────────────────────────────────────────────────────────────────
@@ -296,7 +311,12 @@ resetStatsBtn.addEventListener('click', async () => {
 
 // Auto-refresh stats every 5 seconds
 setInterval(async () => {
-  const data = await msg('GET_STATE');
+  let data;
+  try {
+    data = await msg('GET_STATE');
+  } catch {
+    return; // msg() logged it; keep showing the last stats until the worker answers again
+  }
   renderStats(data);
   cachedData = data;
 }, 5000);
