@@ -1,6 +1,6 @@
 # Privacy Policy — Focus Blossom: Site Blocker & Digital Detox
 
-**Effective date:** 2026-07-08 · **Applies to version:** 1.0.44
+**Effective date:** 2026-12-05 · **Applies to version:** 1.0.51
 
 Focus Blossom is a free, open-source browser extension that helps you block distracting sites and grow a flower garden as a reward for staying focused. Your privacy is not a feature we bolt on — it is the foundation. This policy explains, in plain language, exactly what the extension does and does not do with your information.
 
@@ -13,10 +13,11 @@ Focus Blossom is a free, open-source browser extension that helps you block dist
 Focus Blossom keeps a small amount of data **only in your browser's local storage** (`chrome.storage.local`), on your own device. This includes:
 
 - **Your block list** — the websites you have chosen to block.
-- **Your settings and preferences** — such as your selected theme, notification preferences, schedule/blocking options, and any toggles you configure.
+- **Your settings and preferences** — your selected theme, the unblock friction level (and, if you chose a lower one, when that change takes effect), and whether affirmations and stage notifications are shown.
 - **Your garden state** — which flowers have grown and how much they have bloomed, so your garden persists between sessions.
 - **Your streaks and counters** — how long you've resisted, how many times you've stayed focused, and related progress numbers that power the bloom mechanic.
-- **Timestamps** needed to calculate streaks, reset daily counters, and schedule encouragement.
+- **Timestamps** needed to calculate growth and streaks.
+- **An open unblock request** — while the unblock dialog is open, the time it was opened is kept in the browser's session storage (`chrome.storage.session`, cleared when the browser closes), so the wait cannot be skipped.
 
 This data exists so the extension can remember your choices and show your progress. It never leaves your device. Uninstalling the extension removes it, and you can clear it at any time through your browser.
 
@@ -43,8 +44,8 @@ Focus Blossom requests only the permissions it genuinely needs, and each is used
 
 - **`storage`** — Saves your block list, settings, garden state, streaks, and counters locally in your browser so they persist between sessions. This is the only place your data lives.
 - **`declarativeNetRequest`** — Performs the actual site blocking. Your browser applies blocking rules based on the list of sites you chose, without the extension ever reading, logging, or seeing the content of your traffic. The extension only tells the browser *which* sites to block; the browser enforces it.
-- **`alarms`** — Schedules time-based logic such as resetting daily counters and streaks and timing gentle reminders. It does not access any of your data or activity.
-- **`notifications`** — Displays local encouragement and reminder notifications (for example, celebrating a streak or nudging you back to focus). Notifications are generated entirely on your device.
+- **`alarms`** — Two timers: one every 5 minutes credits growth to your gardens, one every hour advances the per-site streaks. It does not access any of your data or activity.
+- **`notifications`** — Tells you when a garden reaches a new growth stage (you can turn this off in Settings). Notifications are generated entirely on your device.
 
 ---
 
