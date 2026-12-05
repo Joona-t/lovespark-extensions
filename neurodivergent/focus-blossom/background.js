@@ -29,6 +29,95 @@ function today() {
   return new Date().toLocaleDateString("en-CA");
 }
 
+// Every change to stored gardens/stats/settings runs through this queue, one at a time,
+// so a popup click landing during an alarm's read-modify-write cannot lose an update.
+let _queue = Promise.resolve();
+function serial(fn) {
+  const run = _queue.then(fn, fn);
+  _queue = run.catch(() => {});
+  return run;
+}
+
+// A garden key is used for a blocking rule only if it is a plain host name. An empty or
+// odd key ("", "*", "a") must never become a rule, because '||' + "" matches every page.
+const DOMAIN_RE = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
+function cleanDomain(raw) {
+  if (typeof raw !== "string") return null;
+  let d = raw.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").split(/[/?#]/)[0].replace(/^www\./, "");
+  try { d = new URL("http://" + d).hostname; } catch { return null; }
+  return DOMAIN_RE.test(d) ? d : null;
+}
+
+// requestDomains matches the host and its subdomains exactly: x.com and m.x.com, but not
+// x.comcast.net (the old urlFilter '||x.com' had no end anchor and matched it).
+function blockRule(ruleId, domain) {
+  return {
+    id: ruleId,
+    priority: 1,
+    action: {
+      type: "redirect",
+      redirect: { extensionPath: `/blocked.html?domain=${encodeURIComponent(domain)}` }
+    },
+    condition: {
+      requestDomains: [domain],
+      resourceTypes: ["main_frame"]
+    }
+  };
+}
+
+// --- Unblock friction, enforced here (not in the pages) ---
+// The pages show the wait and the typing box; this worker decides. An unblock is accepted
+// only after the blocked page has asked for it (beginUnblock) and the level's wait has
+// passed, with the domain typed on "high". Lowering the level waits a cooling-off period.
+const FRICTION_RANK = { low: 0, medium: 1, high: 2 };
+const FRICTION_WAIT_MS = { low: 0, medium: 10 * 1000, high: 30 * 1000 };
+const FRICTION_COOLDOWN_MS = 10 * 60 * 1000; // a lower level takes effect after 10 minutes
+const TICKET_MAX_AGE_MS = 15 * 60 * 1000;    // an opened unblock dialog expires
+const TIMER_SLACK_MS = 500;                   // page timer rounding
+
+function frictionLevel(v) {
+  return Object.prototype.hasOwnProperty.call(FRICTION_RANK, v) ? v : "high";
+}
+
+function ticketKey(domain) {
+  return `unblockTicket:${domain}`;
+}
+
+// Tickets live in storage.session: they survive the worker sleeping, not a browser restart.
+async function beginUnblock(domain) {
+  const settings = await getSettings();
+  const level = frictionLevel(settings.unblockFriction);
+  const ticket = { startedAt: Date.now(), level };
+  await chrome.storage.session.set({ [ticketKey(domain)]: ticket });
+  return { ok: true, level, waitMs: FRICTION_WAIT_MS[level] };
+}
+
+async function cancelUnblock(domain) {
+  await chrome.storage.session.remove(ticketKey(domain));
+  return { ok: true };
+}
+
+async function checkFriction(domain, typed) {
+  const settings = await getSettings();
+  const level = frictionLevel(settings.unblockFriction);
+  if (level === "low") return { ok: true };
+  const key = ticketKey(domain);
+  const ticket = (await chrome.storage.session.get(key))[key];
+  const age = ticket ? Date.now() - ticket.startedAt : -1;
+  if (!ticket || age < 0 || age > TICKET_MAX_AGE_MS) {
+    return { ok: false, error: "friction", reason: "not-started", level };
+  }
+  // A level raised while the dialog was open counts from the higher level.
+  const wait = FRICTION_WAIT_MS[level];
+  if (age + TIMER_SLACK_MS < wait) {
+    return { ok: false, error: "friction", reason: "wait", level, remainingMs: wait - age };
+  }
+  if (level === "high" && (typeof typed !== "string" || typed.trim().toLowerCase() !== domain)) {
+    return { ok: false, error: "friction", reason: "typed", level };
+  }
+  return { ok: true };
+}
+
 // Collision-free rule ID allocator: sequential IDs persisted per-domain in storage.
 // Legacy gardens (pre-1.0.34) relied on a hash → collision-prone; a migration step in
 // syncBlockingRules() rewrites their rules to allocated IDs on first startup.
@@ -80,9 +169,41 @@ async function getStats() {
   return data.stats || { totalGardensGrown: 0, totalGardensDestroyed: 0, longestStreak: 0, totalBlockedTimeMs: 0 };
 }
 
+const DEFAULT_SETTINGS = { showAffirmations: true, showNotifications: true, unblockFriction: "high" };
+
+// The settings in force. A lower friction level chosen earlier becomes the level here once
+// its cooling-off time has passed.
 async function getSettings() {
   const data = await chrome.storage.local.get(["settings"]);
-  return data.settings || { isEnabled: true, showAffirmations: true, unblockFriction: "high" };
+  const settings = { ...DEFAULT_SETTINGS, ...(data.settings || {}) };
+  settings.unblockFriction = frictionLevel(settings.unblockFriction);
+  const pending = settings.pendingFriction;
+  if (pending && Date.now() >= pending.effectiveAt) {
+    settings.unblockFriction = frictionLevel(pending.level);
+    delete settings.pendingFriction;
+    await chrome.storage.local.set({ settings });
+  }
+  return settings;
+}
+
+// Accepts only the known settings. Raising friction applies at once; lowering it is held
+// for FRICTION_COOLDOWN_MS, so the level cannot be dropped in the moment of an urge.
+async function updateSettings(incoming) {
+  const settings = await getSettings();
+  if (typeof incoming.showAffirmations === "boolean") settings.showAffirmations = incoming.showAffirmations;
+  if (typeof incoming.showNotifications === "boolean") settings.showNotifications = incoming.showNotifications;
+  if (incoming.unblockFriction !== undefined) {
+    const wanted = frictionLevel(incoming.unblockFriction);
+    if (FRICTION_RANK[wanted] >= FRICTION_RANK[settings.unblockFriction]) {
+      settings.unblockFriction = wanted;
+      delete settings.pendingFriction;
+    } else if (!settings.pendingFriction || settings.pendingFriction.level !== wanted) {
+      settings.pendingFriction = { level: wanted, effectiveAt: Date.now() + FRICTION_COOLDOWN_MS };
+    }
+  }
+  delete settings.isEnabled; // was written, never read
+  await chrome.storage.local.set({ settings });
+  return settings;
 }
 
 // --- Notifications ---
@@ -131,26 +252,15 @@ async function updateBadge() {
 
 // --- Blocking ---
 
-async function blockSite(domain) {
+async function blockSite(rawDomain) {
+  const domain = cleanDomain(rawDomain);
+  if (!domain) return null;
   const gardens = await getGardens();
   const ruleId = await assignRuleId(domain);
 
   await chrome.declarativeNetRequest.updateDynamicRules({
     removeRuleIds: [ruleId],
-    addRules: [{
-      id: ruleId,
-      priority: 1,
-      action: {
-        type: "redirect",
-        redirect: {
-          extensionPath: `/blocked.html?domain=${encodeURIComponent(domain)}`
-        }
-      },
-      condition: {
-        urlFilter: `||${domain}`,
-        resourceTypes: ["main_frame"]
-      }
-    }]
+    addRules: [blockRule(ruleId, domain)]
   });
 
   const now = new Date().toISOString();
@@ -175,11 +285,16 @@ async function blockSite(domain) {
   return gardens[domain];
 }
 
-async function unblockSite(domain) {
+async function unblockSite(domain, typed) {
   const gardens = await getGardens();
   const stats = await getStats();
   const garden = gardens[domain];
-  if (!garden) return;
+  if (!garden) return { ok: false, error: "unknown site" };
+  if (!garden.isBlocked) return { ok: true, garden };
+
+  const verdict = await checkFriction(domain, typed);
+  if (!verdict.ok) return verdict;
+  await chrome.storage.session.remove(ticketKey(domain));
 
   const ruleIdMap = await getRuleIdMap();
   const ruleId = ruleIdMap[domain] || legacyHashRuleId(domain);
@@ -200,26 +315,21 @@ async function unblockSite(domain) {
 
   await chrome.storage.local.set({ gardens: gardens, stats: stats });
   updateBadge();
-  return garden;
+  return { ok: true, garden };
 }
 
+// Removing a garden that is still blocked would lift the block with no friction, so a
+// blocked garden must be unblocked (through the friction) before it can be removed.
 async function removeSite(domain) {
   const gardens = await getGardens();
-  if (!gardens[domain]) return;
-
-  if (gardens[domain].isBlocked) {
-    const ruleIdMap = await getRuleIdMap();
-    const ruleId = ruleIdMap[domain] || legacyHashRuleId(domain);
-    await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: [ruleId],
-      addRules: []
-    });
-  }
+  if (!gardens[domain]) return { ok: true };
+  if (gardens[domain].isBlocked) return { ok: false, error: "blocked" };
 
   delete gardens[domain];
   await releaseRuleId(domain);
   await chrome.storage.local.set({ gardens });
   updateBadge();
+  return { ok: true };
 }
 
 // --- Growth ---
@@ -241,7 +351,7 @@ async function creditGrowth() {
     if (!garden.isBlocked) continue;
 
     const rawElapsed = now - new Date(garden.lastGrowthTick).getTime();
-    if (rawElapsed < 0) continue; // clock skew backwards → skip
+    if (!(rawElapsed >= 0)) continue; // clock skew backwards (or a missing tick) → skip
     const elapsed = Math.min(rawElapsed, MAX_TICK_CREDIT_MS); // forward-skew / long-close cap
 
     const boosted = Math.floor(elapsed * multiplier);
@@ -316,42 +426,85 @@ async function syncBlockingRules() {
   await migrateAliases();
   const gardens = await getGardens();
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
-  const existingIds = new Set(existing.map(r => r.id));
 
+  // Drop gardens whose key is not a usable domain (from an old import or a hand edit).
+  let dropped = false;
+  for (const key of Object.keys(gardens)) {
+    if (cleanDomain(key) !== key) { delete gardens[key]; dropped = true; }
+  }
+  if (dropped) await chrome.storage.local.set({ gardens });
+
+  // Rebuild every rule from the stored gardens: this also moves rules written by older
+  // versions (urlFilter without an end anchor, legacy hash IDs) to the current form.
   const addRules = [];
-  const removeIds = [];
-
   for (const [domain, garden] of Object.entries(gardens)) {
-    const ruleId = await assignRuleId(domain); // allocates on first call, idempotent thereafter
-    const legacyId = legacyHashRuleId(domain);
-
-    // Remove any stale legacy rule that doesn't match the allocated ID (one-time migration)
-    if (legacyId !== ruleId && existingIds.has(legacyId)) {
-      removeIds.push(legacyId);
-    }
-
-    if (garden.isBlocked && !existingIds.has(ruleId)) {
-      addRules.push({
-        id: ruleId,
-        priority: 1,
-        action: {
-          type: "redirect",
-          redirect: { extensionPath: `/blocked.html?domain=${encodeURIComponent(domain)}` }
-        },
-        condition: {
-          urlFilter: `||${domain}`,
-          resourceTypes: ["main_frame"]
-        }
-      });
-    }
-    if (!garden.isBlocked && existingIds.has(ruleId)) {
-      removeIds.push(ruleId);
-    }
+    if (!garden.isBlocked) continue;
+    addRules.push(blockRule(await assignRuleId(domain), domain));
   }
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: existing.map(r => r.id),
+    addRules
+  });
+}
 
-  if (addRules.length || removeIds.length) {
-    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: removeIds, addRules });
+// --- Import (validated here; the settings page only reads the file) ---
+// A backup can add gardens and restore stats, but it cannot lift a block that is on now,
+// and a lower friction level in it goes through the same cooling-off as the settings page.
+function num(v, min = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= min ? n : min;
+}
+
+function isoOr(v, fallback) {
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) ? new Date(t).toISOString() : fallback;
+}
+
+async function importData(data) {
+  if (!data || typeof data !== "object" || !data.gardens || typeof data.gardens !== "object") {
+    return { ok: false, error: "invalid" };
   }
+  const gardens = await getGardens();
+  const now = new Date().toISOString();
+  let added = 0, skipped = 0;
+  for (const [key, g] of Object.entries(data.gardens)) {
+    const domain = cleanDomain(key);
+    if (!domain || domain !== key.trim().toLowerCase() || !g || typeof g !== "object") { skipped++; continue; }
+    if (gardens[domain] && gardens[domain].isBlocked) { skipped++; continue; } // on now: keep as is
+    const total = num(g.totalBlockedMs);
+    const streak = g.streak && typeof g.streak === "object" ? g.streak : {};
+    gardens[domain] = {
+      domain,
+      blockedSince: isoOr(g.blockedSince, now),
+      totalBlockedMs: total,
+      lastGrowthTick: now, // growth before the import is already in totalBlockedMs
+      growthStage: calcStage(total),
+      flowerType: Math.floor(num(g.flowerType)) % FLOWER_TYPE_COUNT,
+      isBlocked: g.isBlocked === true,
+      streak: {
+        currentDays: Math.floor(num(streak.currentDays)),
+        longestDays: Math.floor(num(streak.longestDays)),
+        lastCheckedDate: typeof streak.lastCheckedDate === "string" ? streak.lastCheckedDate.slice(0, 10) : today()
+      }
+    };
+    added++;
+  }
+  const update = { gardens };
+  if (data.stats && typeof data.stats === "object") {
+    const cur = await getStats();
+    update.stats = {
+      totalGardensGrown: Math.max(cur.totalGardensGrown, Math.floor(num(data.stats.totalGardensGrown))),
+      totalGardensDestroyed: Math.max(cur.totalGardensDestroyed, Math.floor(num(data.stats.totalGardensDestroyed))),
+      longestStreak: Math.max(cur.longestStreak, Math.floor(num(data.stats.longestStreak))),
+      totalBlockedTimeMs: Math.max(cur.totalBlockedTimeMs, num(data.stats.totalBlockedTimeMs))
+    };
+  }
+  if (["retro", "dark", "beige", "slate"].includes(data.theme)) update.theme = data.theme;
+  await chrome.storage.local.set(update);
+  if (data.settings && typeof data.settings === "object") await updateSettings(data.settings);
+  await syncBlockingRules();
+  await updateBadge();
+  return { ok: true, added, skipped };
 }
 
 // --- Alarms ---
@@ -364,88 +517,87 @@ chrome.alarms.get("dailyStreak", (existing) => {
   if (!existing) chrome.alarms.create("dailyStreak", { periodInMinutes: 60 });
 });
 
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === "growthTick") await creditGrowth();
-  if (alarm.name === "dailyStreak") await updateStreaks();
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "growthTick") return serial(creditGrowth);
+  if (alarm.name === "dailyStreak") return serial(updateStreaks);
 });
 
 // --- Install / Startup ---
 
-chrome.runtime.onInstalled.addListener(async (details) => {
+chrome.runtime.onInstalled.addListener((details) => serial(async () => {
   if (details.reason === "install") {
     await chrome.storage.local.set({
       gardens: {},
-      settings: { isEnabled: true, showAffirmations: true, unblockFriction: "high" },
+      settings: { ...DEFAULT_SETTINGS },
       stats: { totalGardensGrown: 0, totalGardensDestroyed: 0, longestStreak: 0, totalBlockedTimeMs: 0 }
     });
   }
   await syncBlockingRules();
   await updateBadge();
-});
+}));
 
-chrome.runtime.onStartup.addListener(async () => {
+chrome.runtime.onStartup.addListener(() => serial(async () => {
   await syncBlockingRules();
   await creditGrowth();
   await updateStreaks();
   await updateBadge();
-});
+}));
 
 // --- Message handling from popup + blocked page ---
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
-    switch (msg.type) {
-      case "blockSite": {
-        const garden = await blockSite(msg.domain);
-        sendResponse({ ok: true, garden });
-        break;
-      }
-      case "unblockSite": {
-        const garden = await unblockSite(msg.domain);
-        sendResponse({ ok: true, garden });
-        break;
-      }
-      case "removeSite": {
-        await removeSite(msg.domain);
-        sendResponse({ ok: true });
-        break;
-      }
-      case "getGardens": {
-        const gardens = await getGardens();
-        // Credit real-time growth for display accuracy, including speed multiplier
-        const now = Date.now();
-        const multiplier = calcMultiplier(gardens);
-        for (const g of Object.values(gardens)) {
-          if (g.isBlocked) {
-            const elapsed = now - new Date(g.lastGrowthTick).getTime();
-            g._displayTotalMs = g.totalBlockedMs + Math.floor(Math.max(0, elapsed) * multiplier);
-            g._displayStage = calcStage(g._displayTotalMs);
-          } else {
-            g._displayTotalMs = g.totalBlockedMs;
-            g._displayStage = g.growthStage;
-          }
-        }
-        sendResponse({ gardens, multiplier });
-        break;
-      }
-      case "getStats": {
-        const stats = await getStats();
-        sendResponse({ stats });
-        break;
-      }
-      case "getSettings": {
-        const settings = await getSettings();
-        sendResponse({ settings });
-        break;
-      }
-      case "updateSettings": {
-        await chrome.storage.local.set({ settings: msg.settings });
-        sendResponse({ ok: true });
-        break;
-      }
-      default:
-        sendResponse({ error: "unknown message type" });
+    try {
+      sendResponse(await handleMessage(msg));
+    } catch (err) {
+      // Always answer, so a page never waits on a closed channel.
+      console.error("Focus Blossom:", msg && msg.type, err);
+      sendResponse({ ok: false, error: String((err && err.message) || err) });
     }
   })();
   return true; // keep channel open for async response
 });
+
+async function handleMessage(msg) {
+  switch (msg.type) {
+    case "blockSite": {
+      const garden = await serial(() => blockSite(msg.domain));
+      return garden ? { ok: true, garden } : { ok: false, error: "invalid domain" };
+    }
+    case "beginUnblock":
+      return beginUnblock(msg.domain);
+    case "cancelUnblock":
+      return cancelUnblock(msg.domain);
+    case "unblockSite":
+      return serial(() => unblockSite(msg.domain, msg.typed));
+    case "removeSite":
+      return serial(() => removeSite(msg.domain));
+    case "importData":
+      return serial(() => importData(msg.data));
+    case "getGardens": {
+      const gardens = await getGardens();
+      // Credit real-time growth for display accuracy, including speed multiplier
+      const now = Date.now();
+      const multiplier = calcMultiplier(gardens);
+      for (const g of Object.values(gardens)) {
+        if (g.isBlocked) {
+          const elapsed = now - new Date(g.lastGrowthTick).getTime();
+          g._displayTotalMs = g.totalBlockedMs + Math.floor((elapsed > 0 ? elapsed : 0) * multiplier);
+          g._displayStage = calcStage(g._displayTotalMs);
+        } else {
+          g._displayTotalMs = g.totalBlockedMs;
+          g._displayStage = g.growthStage;
+        }
+      }
+      return { gardens, multiplier };
+    }
+    case "getStats":
+      return { stats: await getStats() };
+    case "getSettings":
+      return { settings: await serial(getSettings) };
+    case "updateSettings":
+      return { ok: true, settings: await serial(() => updateSettings(msg.settings || {})) };
+    default:
+      return { error: "unknown message type" };
+  }
+}
