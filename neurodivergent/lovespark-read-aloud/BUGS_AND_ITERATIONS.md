@@ -1,5 +1,13 @@
 # LoveSpark Read Aloud - Bugs and Iterations
 
+## 2026-12-05: CHANGELOG brought up to the manifest version
+
+**Problem:** `ls-check --strict` QUAL-CHANGELOG-DRIFT: CHANGELOG.md stopped at 1.0.0 while the manifest says 1.0.33.
+**Root cause:** versions were bumped (1.0.30 for the CSP, 1.0.32 for the icon, 1.0.33 for the fonts) without a changelog entry.
+**Fix:** entries rebuilt from `git log` of this folder and this file: 1.0.33 (fonts BUG-004, tokens ITER-003, footer/theme ITER-002), 1.0.32 (icon), 1.0.1 to 1.0.31 grouped as "versions not recorded per change" (footer buttons, `font-src 'self'`), and an Unreleased section for the shared-library sync of 2026-12-05 (`cacb062`), which changed six lib files without a version bump. No package file changed, so no version bump here.
+**Verified:** `ls-check --strict` 1 not passed -> 0.
+
+
 ## v1.0.0 (2026-03-21) - Initial Build
 
 ### Architecture Decisions
