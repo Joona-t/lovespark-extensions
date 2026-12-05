@@ -1223,10 +1223,15 @@ async function renderBacklinks() {
   backlinksCache = await buildBacklinks(index);
   const links = backlinksCache[activeNoteId] || [];
 
+  // A labelled region under the note: it lists the notes linking here and is rebuilt
+  // when another note opens, as part of that note's page, not as a notification.
+  // ls-check-ok A11Y-LIVE #backlinksPanel: page content of the open note (a labelled region the person moves to), rebuilt only when they open another note
   if (!panel) {
     panel = document.createElement('div');
     panel.id = 'backlinksPanel';
     panel.className = 'backlinks-panel';
+    panel.setAttribute('role', 'region');
+    panel.setAttribute('aria-label', 'Linked from');
     const editorFooter = document.getElementById('editorFooter');
     if (editorFooter) editorFooter.parentNode.insertBefore(panel, editorFooter);
   }
@@ -1268,7 +1273,19 @@ chrome.storage.local.get(['theme', 'darkMode'], async ({ theme, darkMode }) => {
 let calYear = new Date().getFullYear();
 let calMonth = new Date().getMonth();
 
-function renderCalendar() {
+// Month buttons and day cells are rebuilt on every render, which would drop the focus of
+// the button just pressed to <body>. `refocus` names the control to focus again
+// ('prev' | 'next'); a month change is also announced through #calStatus.
+function changeCalendarMonth(step) {
+  calMonth += step;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar(step < 0 ? 'prev' : 'next');
+  const status = document.getElementById('calStatus');
+  if (status) status.textContent = new Date(calYear, calMonth).toLocaleString('en', { month: 'long', year: 'numeric' });
+}
+
+function renderCalendar(refocus) {
   const wrap = document.getElementById('calendarWrap');
   const cal = document.getElementById('miniCalendar');
   if (!wrap || !cal) return;
@@ -1308,7 +1325,8 @@ function renderCalendar() {
   prev.className = 'cal-nav';
   prev.textContent = '‹';
   prev.setAttribute('aria-label', 'Previous month');
-  prev.addEventListener('click', () => { calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar(); });
+  prev.dataset.cal = 'prev';
+  prev.addEventListener('click', () => changeCalendarMonth(-1));
 
   const monthLabel = document.createElement('span');
   monthLabel.className = 'cal-month';
@@ -1318,7 +1336,8 @@ function renderCalendar() {
   next.className = 'cal-nav';
   next.textContent = '›';
   next.setAttribute('aria-label', 'Next month');
-  next.addEventListener('click', () => { calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar(); });
+  next.dataset.cal = 'next';
+  next.addEventListener('click', () => changeCalendarMonth(1));
 
   header.appendChild(prev);
   header.appendChild(monthLabel);
@@ -1366,6 +1385,8 @@ function renderCalendar() {
 
     cal.appendChild(el);
   }
+
+  if (refocus) cal.querySelector(`[data-cal="${refocus}"]`)?.focus();
 }
 
 // ── Template Dropdown ────────────────────────────────────────
@@ -1449,10 +1470,12 @@ for (const t of TEMPLATES) {
 let paletteOpen = false;
 let paletteIndex = 0;
 let paletteFiltered = [];
+let paletteReturnFocus = null; // the control that had focus before the palette opened
 
 function openCommandPalette() {
   paletteOpen = true;
   paletteIndex = 0;
+  paletteReturnFocus = document.activeElement;
   const overlay = document.getElementById('commandPalette');
   const search = document.getElementById('commandSearch');
   overlay.style.display = 'flex';
@@ -1461,9 +1484,14 @@ function openCommandPalette() {
   renderCommandList('');
 }
 
+// Focus goes back where it was. A command run from the palette closes it first and may
+// then move focus itself (a new note focuses its title), which is the right place.
 function closeCommandPalette() {
   paletteOpen = false;
   document.getElementById('commandPalette').style.display = 'none';
+  const back = paletteReturnFocus;
+  paletteReturnFocus = null;
+  if (back && back.isConnected && back !== document.body) back.focus();
 }
 
 function renderCommandList(query) {
@@ -1475,12 +1503,16 @@ function renderCommandList(query) {
   paletteIndex = Math.min(paletteIndex, Math.max(0, paletteFiltered.length - 1));
 
   const list = document.getElementById('commandList');
+  const search = document.getElementById('commandSearch');
   list.textContent = '';
 
   for (let i = 0; i < paletteFiltered.length; i++) {
     const cmd = paletteFiltered[i];
     const item = document.createElement('div');
     item.className = 'command-item' + (i === paletteIndex ? ' active' : '');
+    item.id = 'cmd-opt-' + cmd.id;
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', String(i === paletteIndex));
 
     const emoji = document.createElement('span');
     emoji.className = 'command-item-emoji';
@@ -1507,12 +1539,27 @@ function renderCommandList(query) {
 
     list.appendChild(item);
   }
+
+  const active = paletteFiltered[paletteIndex];
+  if (active) search.setAttribute('aria-activedescendant', 'cmd-opt-' + active.id);
+  else search.removeAttribute('aria-activedescendant');
+
+  // The number of results, read out as the person types (set only when it changes, so
+  // moving with the arrow keys does not repeat it).
+  const n = paletteFiltered.length;
+  const msg = n === 0 ? 'No commands' : n === 1 ? '1 command' : `${n} commands`;
+  const status = document.getElementById('commandStatus');
+  if (status && status.textContent !== msg) status.textContent = msg;
 }
 
 function handlePaletteKeydown(e) {
   if (!paletteOpen) return;
 
   if (e.key === 'Escape') { closeCommandPalette(); e.preventDefault(); return; }
+
+  // The search field is the dialog's only focusable control (options are reached with
+  // the arrow keys), so Tab stays in it rather than leaving the modal dialog.
+  if (e.key === 'Tab') { e.preventDefault(); return; }
 
   if (e.key === 'ArrowDown') {
     e.preventDefault();
