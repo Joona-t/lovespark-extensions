@@ -11,8 +11,8 @@
 // OpenAlex incorporates Unpaywall, Crossref, MAG, ORCID, and ROR data.
 // One API call covers what previously required two.
 //
-// No data is collected. No analytics. No backend. All queries go directly
-// from the user's browser to the OpenAlex API. MIT licensed.
+// No developer analytics or backend. After the user clicks Find, the article DOI
+// is sent directly to OpenAlex. MIT licensed.
 
 'use strict';
 
@@ -32,7 +32,7 @@ const SOURCE_RANK = {
 
 // ─── Cache ───────────────────────────────────────────────────────────────────
 // sessionStorage: persists within tab session, clears on tab close.
-// No privacy concern — nothing survives past the session.
+// DOI lookup results remain in this page session until the tab session ends.
 
 function getCached(doi) {
   try { return JSON.parse(sessionStorage.getItem(CACHE_PREFIX + doi)); }
@@ -381,7 +381,7 @@ function createFooter(meta) {
   if (meta.openAlexUrl) {
     footer.appendChild(document.createTextNode(' · '));
     const oaLink = document.createElement('a');
-    oaLink.href = meta.openAlexUrl;
+    oaLink.href = safeWebURL(meta.openAlexUrl) || 'https://openalex.org/';
     oaLink.target = '_blank';
     oaLink.textContent = 'OpenAlex';
     footer.appendChild(oaLink);
@@ -390,11 +390,16 @@ function createFooter(meta) {
   return footer;
 }
 
+function safeWebURL(value) {
+  try { const url = new URL(value); return ['https:', 'http:'].includes(url.protocol) ? url.href : null; }
+  catch { return null; }
+}
+
 function createResultLink(r) {
   const isLanding = r.type === 'landing';
   const link = document.createElement('a');
   link.className = isLanding ? 'aaron-result aaron-result-landing' : 'aaron-result';
-  link.href = r.url;
+  link.href = safeWebURL(r.url) || 'https://openalex.org/';
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
 
@@ -433,7 +438,31 @@ function renderPanel(meta, results, state) {
   const panel = document.createElement('div');
   panel.id = PANEL_ID;
   panel.setAttribute('role', 'complementary');
-  panel.setAttribute('aria-label', 'Aaron — Public Knowledge Unblocker');
+  panel.setAttribute('aria-label', 'Aaron - Open Access Research Paper Finder');
+  requestAnimationFrame(() => panel.classList.add('aaron-visible'));
+
+  if (state === 'ready') {
+    panel.appendChild(createHeader());
+    panel.appendChild(createMetaSection(meta));
+    const section = document.createElement('div');
+    section.className = 'aaron-empty';
+    const disclosure = document.createElement('p');
+    disclosure.textContent = 'Find open-access copies by sending this article’s DOI to OpenAlex. OpenAlex receives the DOI and your IP address.';
+    section.appendChild(disclosure);
+    const button = document.createElement('button');
+    button.className = 'aaron-request-btn';
+    button.textContent = 'Find open-access copies';
+    button.addEventListener('click', () => {
+      if (extractDOI() !== meta.doi) { run(); return; }
+      button.disabled = true;
+      lookup(meta.doi);
+    }, { once: true });
+    section.appendChild(button);
+    panel.appendChild(section);
+    panel.appendChild(createFooter(meta));
+    document.body.appendChild(panel);
+    return;
+  }
 
   if (state === 'loading') {
     panel.appendChild(createHeader());
@@ -472,11 +501,11 @@ function renderPanel(meta, results, state) {
     const empty = document.createElement('div');
     empty.className = 'aaron-empty';
     const p1 = document.createElement('p');
-    p1.textContent = 'No open-access version found.';
+    p1.textContent = state === 'lookup-error' ? 'OpenAlex could not be reached.' : 'No open-access version found.';
     empty.appendChild(p1);
     const p2 = document.createElement('p');
     p2.className = 'aaron-sub';
-    p2.textContent = 'This paper may not be publicly archived yet.';
+    p2.textContent = state === 'lookup-error' ? 'Reload the page and try again. No lookup result was cached.' : 'This paper may not be publicly archived yet.';
     empty.appendChild(p2);
     if (meta.authors) {
       const mailBtn = document.createElement('a');
@@ -530,6 +559,21 @@ function dismissPanel() {
 
 // ─── Main ────────────────────────────────────────────────────────────────────
 
+async function lookup(doi) {
+  const requestedUrl = location.href;
+  renderPanel({}, [], 'loading');
+  const openAlexData = await queryOpenAlex(doi);
+  if (location.href !== requestedUrl || extractDOI() !== doi) return;
+  const meta = buildPaperMeta(openAlexData, doi);
+  if (!openAlexData) {
+    renderPanel(meta, [], 'lookup-error');
+    return;
+  }
+  const results = deduplicateAndRank(parseOpenAlex(openAlexData));
+  setCache(doi, { meta, results });
+  renderPanel(meta, results, results.length ? 'found' : 'not-found');
+}
+
 async function run() {
   try {
     const doi = extractDOI();
@@ -552,22 +596,7 @@ async function run() {
       return;
     }
 
-    // Show loading state immediately so user gets feedback fast
-    renderPanel({}, [], 'loading');
-
-    const openAlexData = await queryOpenAlex(doi);
-    const meta = buildPaperMeta(openAlexData, doi);
-    const results = deduplicateAndRank(parseOpenAlex(openAlexData));
-
-    // Cache for this session
-    setCache(doi, { meta, results });
-
-    if (results.length === 0) {
-      renderPanel(meta, [], 'not-found');
-      return;
-    }
-
-    renderPanel(meta, results, 'found');
+    renderPanel(buildPaperMeta(null, doi), [], 'ready');
   } catch (e) {
     console.warn('[Aaron] Error:', e.message);
     // Guard: panel may not exist if extraction threw before renderPanel('loading')
