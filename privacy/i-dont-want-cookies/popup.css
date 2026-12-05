@@ -9,11 +9,11 @@
   --ls-glass-light: rgba(255, 255, 255, 0.25);
   --ls-glass-border: rgba(255, 255, 255, 0.4);
   --ls-glass-strong: rgba(255, 255, 255, 0.6);
-  --ls-pink-accent: #E8457C;
-  --ls-pink-deep: #D63466;
+  --ls-pink-accent: #AA2351;
+  --ls-pink-deep: #992048;
   --ls-white: #FFFFFF;
   --ls-text-dark: #5C1A36;
-  --ls-text-muted: #9E4D6E;
+  --ls-text-muted: #71314D;
   --ls-text-white: #FFFFFF;
   --ls-glow: 0 0 16px rgba(232, 69, 124, 0.3);
   --ls-glow-strong: 0 0 24px rgba(232, 69, 124, 0.45);
@@ -24,18 +24,37 @@
   --ls-font-display: 'Press Start 2P', cursive;
 }
 
+/* html must not scroll, or the body's overflow is passed up to the viewport and the
+   popup grows to the full content height instead of the body scrolling. */
+html { overflow: hidden; }
+
+/* Fill colour under white text (header, active Allow button) and the Allow button's
+   own text colour. Declared on body so each theme's tokens resolve here: in Beige and
+   Slate --ls-pink-deep is too light for white text, so the darker hover token is used. */
+body {
+  --cbb-strong: var(--ls-pink-deep);
+  --cbb-ink: var(--ls-pink-accent);
+}
+body.theme-beige,
+body.theme-slate { --cbb-strong: var(--ls-btn-hover-bg); }
+body.theme-beige { --cbb-ink: var(--ls-btn-hover-bg); }
+
 body {
   width: 320px;
   font-family: var(--ls-font-body);
   background: var(--ls-bg-gradient);
   color: var(--ls-text-dark);
-  overflow: hidden;
+  /* Popup at most ~520 px tall: the body scrolls instead of clipping (the shared
+     footer's 32 px targets made the content 624 px, past Chrome's 600 px popup cap). */
+  max-height: 520px;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 /* ── Header ── */
 header {
   position: relative;
-  background: linear-gradient(90deg, var(--ls-pink-deep), var(--ls-pink-deep));
+  background: var(--cbb-strong);
   padding: 10px 14px;
   display: flex;
   align-items: center;
@@ -184,17 +203,17 @@ header {
   flex-shrink: 0;
   font-size: 10px;
   padding: 4px 9px;
-  border: 1.5px solid var(--ls-pink-accent);
+  border: 1.5px solid var(--cbb-ink);
   background: transparent;
-  color: var(--ls-pink-accent);
+  color: var(--cbb-ink);
   border-radius: 50px;
   cursor: pointer;
   font-weight: 700;
   transition: all 0.15s;
   white-space: nowrap;
 }
-.wl-btn:hover        { background: var(--ls-pink-deep); color: #fff; }
-.wl-btn.active       { background: var(--ls-pink-deep); color: #fff; }
+.wl-btn:hover        { background: var(--cbb-strong); border-color: var(--cbb-strong); color: #fff; }
+.wl-btn.active       { background: var(--cbb-strong); border-color: var(--cbb-strong); color: #fff; }
 
 /* ── Auto-decline ── */
 .autodecline-section {
@@ -323,9 +342,9 @@ body { transition: background 0.3s ease, color 0.3s ease; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 0.01ms \!important;
-    animation-iteration-count: 1 \!important;
-    transition-duration: 0.01ms \!important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -419,14 +438,14 @@ body { transition: background 0.3s ease, color 0.3s ease; }
   background: var(--ls-glass-light);
 }
 
-/* ── Theme Title Visibility ── */
-body.theme-beige .title,
-body.theme-beige .header-title,
-body.theme-beige .logo-text {
-  color: #4a7c59;
-}
-body.theme-slate .title,
-body.theme-slate .header-title,
+/* ── Theme Title Visibility ──
+   The popup title sits on the coloured header bar in every theme, so it stays white;
+   the shared green/terracotta title colours are for titles on the page background and
+   measured 1.0-1.5:1 on this bar. */
+body.theme-beige .logo-text,
 body.theme-slate .logo-text {
-  color: #d4714e;
+  color: #fff;
 }
+
+/* Keyboard visibility and readable controls. */
+:focus-visible { outline: 3px solid #662348; outline-offset: 3px; }

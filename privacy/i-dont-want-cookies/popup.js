@@ -1,37 +1,8 @@
 'use strict';
 
-// Theme dropdown
-const THEMES = ['retro', 'dark', 'beige', 'slate'];
-const THEME_NAMES = { retro: 'Retro Pink', dark: 'Dark', beige: 'Beige', slate: 'Slate' };
-function applyTheme(t) {
-  THEMES.forEach(n => document.body.classList.remove('theme-' + n));
-  document.body.classList.add('theme-' + t);
-  const label = document.getElementById('themeLabel');
-  if (label) label.textContent = THEME_NAMES[t] || t;
-  document.querySelectorAll('.theme-option').forEach(opt => {
-    opt.classList.toggle('active', opt.dataset.theme === t);
-  });
-}
-(function initThemeDropdown() {
-  const toggle = document.getElementById('themeToggle');
-  const menu = document.getElementById('themeMenu');
-  if (toggle && menu) {
-    toggle.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
-    menu.addEventListener('click', (e) => {
-      const opt = e.target.closest('.theme-option');
-      if (!opt) return;
-      const theme = opt.dataset.theme;
-      applyTheme(theme);
-      chrome.storage.local.set({ theme });
-      menu.classList.remove('open');
-    });
-    document.addEventListener('click', () => menu.classList.remove('open'));
-  }
-  chrome.storage.local.get(['theme', 'darkMode'], ({ theme, darkMode }) => {
-    if (!theme && darkMode) theme = 'dark';
-    applyTheme(theme || 'retro');
-  });
-})();
+// Theme dropdown: the shared menu button (lib/lovespark-theme.js) gives the keyboard
+// support (Enter/Space/arrows/Escape) and the ARIA state.
+LoveSparkTheme.init();
 
 const CUTE_MSGS = [
   'Cookie-free zone! 💕',
@@ -64,9 +35,9 @@ async function init() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
     if (tab?.url) {
-      try { currentDomain = new URL(tab.url).hostname.replace(/^www\./, ''); } catch (err) { console.warn('[i-dont-want-cookies] unknown:', err); }
+      try { currentDomain = new URL(tab.url).hostname.replace(/^www\./, ''); } catch (err) { console.warn('[cookie-banner-blocker] tab URL not parsed:', err); }
     }
-  } catch (err) { console.warn('[i-dont-want-cookies] unknown:', err); }
+  } catch (err) { console.warn('[cookie-banner-blocker] active tab not read:', err); }
 
   const data = await chrome.runtime.sendMessage({ type: 'GET_STATS' });
   applyState(data);
@@ -112,6 +83,7 @@ function updateWlBtn() {
   const isWL = whitelistedDomains.includes(currentDomain);
   wlBtn.textContent = isWL ? '✓ Allowed' : '☆ Allow';
   wlBtn.classList.toggle('active', isWL);
+  wlBtn.setAttribute('aria-pressed', String(isWL));
 }
 
 // ── Counter animation ─────────────────────────────────────────────────────────

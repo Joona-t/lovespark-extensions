@@ -118,12 +118,22 @@ const REJECT_TEXT = [
 // ── State ─────────────────────────────────────────────────────────────────────
 
 let settings = { isEnabled: true, whitelisted: false, autoDecline: false };
-let initialized = false;
 let observer = null;
-let rootObserver = null;
-let hiddenConsentObserved = false;
-let consentLockTimer = null;
-const hiddenConsentElements = new Set();
+const scrollGuard = LoveSparkConsentScroll.create(LoveSparkCookieSelectors);
+const hiddenStyles = new Map();
+
+// One selector string for every consent container, built once. Each group is checked
+// on its own first, so a group this browser cannot parse (e.g. :has() in an older
+// Firefox) is dropped instead of breaking the whole list. A page mutation then costs
+// one matches() and at most one querySelectorAll() per added element instead of two
+// calls per selector group.
+const CONTAINER_QUERY = [...CONTAINER_SELECTORS, ...LoveSparkCookieSelectors].filter((sel) => {
+  try { document.createDocumentFragment().querySelector(sel); return true; } catch (_) { return false; }
+}).join(',');
+
+// Reject buttons are searched only inside the consent container that was hidden (or
+// its outermost known CMP root), never across the whole page.
+const BUTTONS = 'button, [role="button"], a[class*="consent" i], a[class*="cookie" i], input[type="button"], input[type="submit"]';
 
 // Badge update batching (max 1 update/second)
 let pendingCount = 0;
@@ -139,13 +149,24 @@ async function init() {
     const hostname = location.hostname.replace(/^www\./, '');
     if (!hostname) return;
 
-    settings = await browser.runtime.sendMessage({ type: 'CHECK_SITE', domain: hostname });
-  } catch (_) {
-    // Background not ready yet — use safe defaults (enabled, not whitelisted)
-    settings = { isEnabled: true, whitelisted: false, autoDecline: false };
+    // Read the three settings straight from local storage: no service-worker wake-up
+    // on every page load.
+    const data = await chrome.storage.local.get(['isEnabled', 'whitelistedDomains', 'autoDecline']);
+    settings = {
+      isEnabled: data.isEnabled !== false,
+      whitelisted: (data.whitelistedDomains || []).includes(hostname),
+      autoDecline: !!data.autoDecline,
+    };
+  } catch (err) {
+    // Fail open when settings cannot be read: do not hide a dialog on a possibly allowed site.
+    console.warn('[cookie-banner-blocker] settings unavailable, not hiding:', err);
+    settings = { isEnabled: false, whitelisted: false, autoDecline: false };
   }
 
   if (!settings.isEnabled || settings.whitelisted) return;
+
+  document.documentElement.setAttribute("data-idwc-active", "");
+  scrollGuard.start();
 
   // Hide anything already in DOM that CSS may have missed
   hideExisting();
@@ -153,68 +174,28 @@ async function init() {
   // Watch for dynamic injections
   startObserver();
 
-  initialized = true;
 }
 
 // ── Hiding logic ──────────────────────────────────────────────────────────────
 
 function hideExisting() {
-  for (const sel of CONTAINER_SELECTORS) {
-    try {
-      document.querySelectorAll(sel).forEach(hideEl);
-    } catch (_) { /* ignore invalid selectors */ }
-  }
+  if (!CONTAINER_QUERY) return;
+  const found = [...document.querySelectorAll(CONTAINER_QUERY)].filter(hideEl);
+  if (found.length && settings.autoDecline) scheduleDecline(found);
 }
 
 function hideEl(el) {
-  if (!el || el._idwcDone) return;
+  if (!el || el._idwcDone || ['HTML', 'BODY', 'MAIN'].includes(el.tagName)) return false;
+  hiddenStyles.set(el, {value: el.style.getPropertyValue('display'), priority: el.style.getPropertyPriority('display')});
   el._idwcDone = true;
   el.style.setProperty('display', 'none', 'important');
-  hiddenConsentObserved = true;
-  hiddenConsentElements.add(el);
-  clearTimeout(consentLockTimer);
-  consentLockTimer = setTimeout(() => { hiddenConsentObserved = false; }, 5000);
   restoreConsentScrolling();
   scheduleBadgeUpdate(1);
+  return true;
 }
 
-// CMPs often lock the page with an inline `overflow: hidden !important` after
-// injecting their banner. The document_start stylesheet cannot override an
-// inline important declaration. Only remove inline locks shortly after a known
-// consent element was hidden, and leave non-consent dialogs alone.
-function hasOtherDialog() {
-  return [...document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]')]
-    .some((el) => {
-      const style = getComputedStyle(el);
-      return style.display !== 'none' && style.visibility !== 'hidden';
-    });
-}
-
-function restoreConsentScrolling() {
-  if (!hiddenConsentObserved || !document.body) return;
-  for (const el of hiddenConsentElements) {
-    if (!el.isConnected) hiddenConsentElements.delete(el);
-  }
-  const consentWasRemoved = hiddenConsentElements.size === 0;
-  if (!settings.isEnabled || settings.whitelisted || hasOtherDialog()) {
-    if (consentWasRemoved) hiddenConsentObserved = false;
-    return;
-  }
-
-  for (const root of [document.documentElement, document.body]) {
-    for (const property of ['overflow-y', 'overflow']) {
-      if (['hidden', 'clip'].includes(root.style.getPropertyValue(property).trim())) {
-        root.style.removeProperty(property);
-      }
-    }
-    if (root.style.getPropertyValue('position').trim() === 'fixed') {
-      root.style.removeProperty('position');
-    }
-  }
-  // A consent dialog that was removed may leave its lock behind. Clear it
-  // once, then stop treating later page dialogs as consent-related.
-  if (consentWasRemoved) hiddenConsentObserved = false;
-}
+// Keep scroll recovery paired with the consent elements hidden by this extension.
+function restoreConsentScrolling() { scrollGuard.refresh(); }
 
 // ── MutationObserver ──────────────────────────────────────────────────────────
 
@@ -226,89 +207,77 @@ function startObserver() {
   }
 
   observer = new MutationObserver((mutations) => {
+    const found = [];
     for (const m of mutations) {
       for (const node of m.addedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
-        checkNode(node);
+        checkNode(node, found);
       }
     }
-    restoreConsentScrolling();
+    if (found.length) {
+      restoreConsentScrolling();
+      if (settings.autoDecline) scheduleDecline(found);
+    }
   });
 
   observer.observe(document.body, { childList: true, subtree: true });
-  rootObserver = new MutationObserver(restoreConsentScrolling);
-  for (const root of [document.documentElement, document.body]) {
-    rootObserver.observe(root, { attributes: true, attributeFilter: ['style'] });
-  }
 }
 
-function checkNode(el) {
-  let found = false;
-
-  for (const sel of CONTAINER_SELECTORS) {
-    try {
-      if (el.matches(sel)) {
-        hideEl(el);
-        found = true;
-        break;
-      }
-      // Check children too
-      el.querySelectorAll(sel).forEach((child) => {
-        hideEl(child);
-        found = true;
-      });
-    } catch (err) { console.warn('[i-dont-want-cookies] unknown:', err); }
+function checkNode(el, found) {
+  if (!CONTAINER_QUERY) return;
+  if (el.matches(CONTAINER_QUERY)) {
+    if (hideEl(el)) found.push(el);
+    return;
   }
-
-  if (found && settings.autoDecline) {
-    scheduleDecline(el);
+  if (!el.firstElementChild) return;
+  for (const child of el.querySelectorAll(CONTAINER_QUERY)) {
+    if (hideEl(child)) found.push(child);
   }
 }
 
 // ── Auto-decline ──────────────────────────────────────────────────────────────
 
-function scheduleDecline(nearEl) {
+let declineRoots = new Set();
+
+function scheduleDecline(containers) {
   // Debounce: wait 500ms for CMP to fully render before clicking
+  for (const el of containers) declineRoots.add(consentRoot(el));
   clearTimeout(declineTimer);
-  declineTimer = setTimeout(() => attemptDecline(nearEl), 500);
+  declineTimer = setTimeout(() => {
+    const roots = [...declineRoots];
+    declineRoots = new Set();
+    attemptDecline(roots);
+  }, 500);
 }
 
-function attemptDecline(nearEl) {
-  // Search the whole document — the button may not be inside the hidden container
-  // (some CMPs inject buttons outside the main dialog)
-
-  // 1. Try named selectors first
-  for (const sel of REJECT_SELECTORS) {
-    try {
-      const btn = document.querySelector(sel);
-      if (btn && isVisible(btn)) {
-        btn.click();
-        return;
-      }
-    } catch (err) { console.warn('[i-dont-want-cookies] unknown:', err); }
+// The outermost known consent container around el (a CMP often puts its buttons in a
+// sibling of the inner element that matched, inside the same SDK root).
+function consentRoot(el) {
+  let root = el;
+  for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
+    if (p.matches(CONTAINER_QUERY)) root = p;
   }
+  return root;
+}
 
-  // 2. Fall back to text-content matching across all buttons
-  const buttons = document.querySelectorAll(
-    'button, [role="button"], a[class*="consent" i], a[class*="cookie" i]'
-  );
+function attemptDecline(roots) {
+  for (const root of roots) {
+    if (!root.isConnected) continue;
 
-  for (const btn of buttons) {
-    const text = (btn.textContent || btn.innerText || '').trim();
-    if (!text) continue;
-    for (const pat of REJECT_TEXT) {
-      if (pat.test(text)) {
-        btn.click();
-        return;
-      }
+    // 1. Named reject buttons of known CMPs, inside this banner only
+    for (const sel of REJECT_SELECTORS) {
+      try {
+        const btn = root.matches(sel) ? root : root.querySelector(sel);
+        if (btn) { btn.click(); return; }
+      } catch (err) { console.warn('[cookie-banner-blocker] reject selector failed:', sel, err); }
+    }
+
+    // 2. Button text inside this banner only
+    for (const btn of root.querySelectorAll(BUTTONS)) {
+      const text = (btn.textContent || btn.value || '').trim();
+      if (text && REJECT_TEXT.some((pat) => pat.test(text))) { btn.click(); return; }
     }
   }
-}
-
-// Elements are display:none (CSS-hidden) but we can still click them.
-// This helper checks if an element EXISTS and is not permanently removed.
-function isVisible(el) {
-  return el && el.isConnected;
 }
 
 // ── Badge / stats ─────────────────────────────────────────────────────────────
@@ -321,19 +290,21 @@ function scheduleBadgeUpdate(n) {
 
 function flushBadge() {
   if (pendingCount <= 0) return;
-  try {
-    browser.runtime.sendMessage({
-      type: 'HIDDEN',
-      count: pendingCount,
-      domain: location.hostname.replace(/^www\./, ''),
-    });
-  } catch (err) { console.warn('[i-dont-want-cookies] unknown:', err); }
+  const count = pendingCount;
   pendingCount = 0;
+  try {
+    chrome.runtime.sendMessage({ type: 'HIDDEN', count })
+      .catch((err) => console.warn('[cookie-banner-blocker] count not saved:', err));
+  } catch (err) {
+    // The extension was reloaded or updated under this page; its context is gone.
+    console.warn('[cookie-banner-blocker] count not saved:', err);
+  }
 }
 
 // ── Settings change listener (storage-based, no tabs permission needed) ───────
 
-chrome.storage.onChanged.addListener((changes) => {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
   const hostname = location.hostname.replace(/^www\./, '');
   let changed = false;
 
@@ -354,9 +325,20 @@ chrome.storage.onChanged.addListener((changes) => {
 
   if (!settings.isEnabled || settings.whitelisted) {
     if (observer) { observer.disconnect(); observer = null; }
-    if (rootObserver) { rootObserver.disconnect(); rootObserver = null; }
-    restoreConsentScrolling();
-  } else if (!observer && initialized) {
+    document.documentElement.removeAttribute('data-idwc-active');
+    scrollGuard.stop();
+    clearTimeout(declineTimer);
+    for (const [el, prior] of hiddenStyles) {
+      if (el.style.getPropertyValue('display') === 'none') {
+        if (prior.value) el.style.setProperty('display', prior.value, prior.priority);
+        else el.style.removeProperty('display');
+      }
+      delete el._idwcDone;
+    }
+    hiddenStyles.clear();
+  } else if (!observer) {
+    document.documentElement.setAttribute('data-idwc-active', '');
+    scrollGuard.start();
     startObserver();
     hideExisting();
     restoreConsentScrolling();
