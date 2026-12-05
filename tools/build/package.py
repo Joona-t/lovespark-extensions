@@ -2,6 +2,11 @@
 
     python tools/build/package.py <extension folder> --out <dir>
     python tools/build/package.py <extension folder> --report
+    python tools/build/package.py <extension folder> --out <dir> --include 'css/*.css'
+
+This is the one definition of "what is in the package": tools/ship (the release gate
+and `ship.py release`) imports it, so the zip uploaded to the store is byte for byte
+the zip this script writes for the same folder and the same include globs.
 
 The package is an allow-list, not a copy of the folder. A file goes in only when
 something reaches it:
@@ -16,9 +21,10 @@ something reaches it:
     static import/import(), chrome.runtime.getURL() and scripting
     executeScript/insertCSS `files: [...]`;
   * the globs listed in `package-include.txt` in the extension folder (one per line,
-    `#` comments), for files only loaded through computed paths. Calls whose path is
+    `#` comments), for files only loaded through computed paths, plus any `--include`
+    glob (tools/ship passes the registry's `ship_include` here). Calls whose path is
     not a literal are reported, never guessed;
-  * LICENSE, if present.
+  * root legal files (LICENSE, LICENCE, NOTICE, ATTRIBUTION, COPYING, with any suffix).
 
 Never shipped, even when matched: tests, docs, Markdown other than LICENSE, source
 assets, screenshots, cws-shots, zips, dotfiles, node_modules, _metadata.
@@ -31,7 +37,9 @@ has no `package-include.txt`, so a page or stylesheet loaded by a computed path 
 never left out silently; an include file with only a comment acknowledges them.
 
 Exit code 1 when a file named by a shipped manifest, HTML or CSS file (or a JS
-literal) is missing, or exists only under another letter case (macOS and Windows
+literal) is missing, exists only under another letter case, or has a path part
+starting with "_" other than _locales (Chrome reserves those names and refuses to
+load the extension) (macOS and Windows
 open "Mascot.png" for "mascot.png"; Linux and ChromeOS do not). In that case no zip
 is written. Nothing in the extension folder is ever changed.
 
@@ -42,6 +50,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import io
 import json
 import re
 import sys
@@ -58,7 +67,7 @@ NEVER_DIRS = {"tests", "test", "__tests__", "docs", "doc", "screenshots", "cws-s
 NEVER_EXT = {".md", ".zip", ".crx", ".xpi", ".psd", ".ai", ".sketch", ".xcf", ".kra", ".blend", ".fig",
              ".afdesign", ".afphoto", ".py", ".pyc", ".sh", ".map", ".log"}
 NEVER_NAMES = {"package-include.txt", "package.json", "package-lock.json", "Thumbs.db"}
-LICENSE_NAMES = ("LICENSE", "LICENSE.md", "LICENSE.txt")
+LEGAL = re.compile(r"^(LICEN[CS]E|NOTICE|ATTRIBUTION|COPYING)([.\-_].*)?$", re.I)
 EXTERNAL = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|//|#)", re.I)
 
 
@@ -70,7 +79,7 @@ def never_ship(rel: str) -> str | None:
     for part in p.parts[:-1]:
         if part.lower() in NEVER_DIRS:
             return f"{part}/ folder"
-    if p.name in LICENSE_NAMES:
+    if len(p.parts) == 1 and LEGAL.match(p.name):
         return None
     if p.name in NEVER_NAMES:
         return "build/tool file"
@@ -314,7 +323,18 @@ def manifest_refs(m: dict) -> list[tuple[str, str]]:
             out.append((r["path"], f"manifest declarative_net_request {r.get('id', '')}".strip()))
     if (m.get("storage") or {}).get("managed_schema"):
         out.append((m["storage"]["managed_schema"], "manifest storage.managed_schema"))
+    for k, v in ((m.get("theme") or {}).get("images") or {}).items():
+        if isinstance(v, str):
+            out.append((v, f"manifest theme.images.{k}"))
     return out
+
+
+def include_globs(ext: Path) -> list[str]:
+    """The globs in the folder's package-include.txt (empty when there is none)."""
+    inc = Path(ext) / INCLUDE_FILE
+    if not inc.is_file():
+        return []
+    return [g for line in inc.read_text(encoding="utf-8").splitlines() if (g := line.split("#", 1)[0].strip())]
 
 
 def war_globs(m: dict) -> list[str]:
@@ -337,7 +357,9 @@ def glob_files(files: list[str], pattern: str) -> list[str]:
     return [f for f in files if re.fullmatch(rx, f)]
 
 
-def scan(ext: Path) -> Scan:
+def scan(ext: Path, extra_include: list[str] | tuple[str, ...] = ()) -> Scan:
+    """Walk everything the extension reaches. extra_include: globs added to the ones in
+    package-include.txt (tools/ship passes the registry's ship_include)."""
     ext = ext.resolve()
     s = Scan(ext=ext, manifest=json.loads((ext / "manifest.json").read_text(encoding="utf-8-sig")))
     files = all_files(ext)
@@ -357,20 +379,14 @@ def scan(ext: Path) -> Scan:
     elif s.manifest.get("default_locale"):
         s.errors.append("manifest default_locale is set but there is no _locales folder")
 
-    inc = ext / INCLUDE_FILE
-    if inc.is_file():
-        for line in inc.read_text(encoding="utf-8").splitlines():
-            g = line.split("#", 1)[0].strip()
-            if not g:
-                continue
-            hits = glob_files(files, g)
-            if not hits:
-                s.warnings.append(f"{INCLUDE_FILE}: {g!r} matches no file")
-            queue += [Ref(h, f"{INCLUDE_FILE} {g}", True) for h in hits]
+    globs = [(g, INCLUDE_FILE) for g in include_globs(ext)] + [(g, "--include") for g in extra_include]
+    for g, origin in globs:
+        hits = glob_files(files, g)
+        if not hits:
+            s.warnings.append(f"{origin}: {g!r} matches no file")
+        queue += [Ref(h, f"{origin} {g}", True) for h in hits]
 
-    for name in LICENSE_NAMES:
-        if (ext / name).is_file():
-            queue.append(Ref(name, "licence", True))
+    queue += [Ref(f, "legal file", True) for f in files if "/" not in f and LEGAL.match(f)]
 
     while queue:
         ref = queue.pop(0)
@@ -386,6 +402,9 @@ def scan(ext: Path) -> Scan:
             s.warnings.append(f"{ref.source}: {actual} is referenced but never shipped ({why})")
             continue
         if actual in s.included:
+            continue
+        if any(part.startswith("_") and part != "_locales" for part in PurePosixPath(actual).parts):
+            s.errors.append(f"{ref.source}: {actual} (names starting with '_' are reserved by Chrome)")
             continue
         s.included[actual] = ref.source
         suffix = PurePosixPath(actual).suffix.lower()
@@ -461,16 +480,40 @@ def unnamed_families(s: Scan) -> list[tuple[str, int]]:
     return out
 
 
-def build_zip(s: Scan, dest: Path) -> str:
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(dest, "w") as z:
+def refusals(s: Scan, extra_include: list[str] | tuple[str, ...] = ()) -> list[str]:
+    """Why no zip may be built from this scan (empty list: buildable). The errors, plus
+    computed paths that nobody acknowledged: a package-include.txt (even one holding only
+    a comment) or an explicit include glob says the files they load were looked at."""
+    out = list(s.errors)
+    if s.dynamic and not (s.ext / INCLUDE_FILE).is_file() and not extra_include:
+        out.append(f"{len(s.dynamic)} path(s) are computed at run time and there is no {INCLUDE_FILE}. "
+                   f"List the files they load in it (one glob per line), or, if every one is already "
+                   f"reached, create it with a comment saying so.")
+    return out
+
+
+def zip_bytes(s: Scan) -> bytes:
+    """The package: deterministic (sorted names, fixed time, mode and compression level)."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
         for rel in sorted(s.included):
             info = zipfile.ZipInfo(rel, date_time=FIXED_TIME)
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             info.create_system = 3
             z.writestr(info, (s.ext / rel).read_bytes(), compresslevel=9)
-    return hashlib.sha256(dest.read_bytes()).hexdigest()
+    return buf.getvalue()
+
+
+def zip_name(s: Scan) -> str:
+    return f"{s.ext.name}-{s.manifest.get('version', '0')}-chrome.zip"
+
+
+def build_zip(s: Scan, dest: Path) -> str:
+    data = zip_bytes(s)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
 
 
 def kb(n: int) -> str:
@@ -531,13 +574,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, help="folder for <slug>-<version>-chrome.zip")
     ap.add_argument("--report", action="store_true", help="build nothing; list what would go in and what not")
     ap.add_argument("--files", action="store_true", help="also list every included file and why")
+    ap.add_argument("--include", action="append", default=[], metavar="GLOB",
+                    help="also ship files matching GLOB (added to package-include.txt; repeatable)")
     a = ap.parse_args(argv)
     if not (a.folder / "manifest.json").is_file():
         print(f"no manifest.json in {a.folder}", file=sys.stderr)
         return 2
     if not a.report and not a.out:
         ap.error("give --out <dir> or --report")
-    s = scan(a.folder)
+    s = scan(a.folder, a.include)
     inc_bytes, exc_bytes = print_summary(s, a.files)
     if a.report:
         print(f"\nwould save {kb(exc_bytes)} against zipping the whole folder")
@@ -545,12 +590,10 @@ def main(argv: list[str] | None = None) -> int:
     if s.errors:
         print("\nno zip written: fix the errors above first", file=sys.stderr)
         return 1
-    if s.dynamic and not (a.folder / INCLUDE_FILE).is_file():
-        print(f"\nno zip written: {len(s.dynamic)} path(s) are computed at run time and there is no "
-              f"{INCLUDE_FILE}. List the files they load in it (one glob per line), or, if every one is "
-              f"already reached, create it with a comment saying so.", file=sys.stderr)
+    for why in refusals(s, a.include):
+        print(f"\nno zip written: {why}", file=sys.stderr)
         return 1
-    dest = a.out / f"{a.folder.resolve().name}-{s.manifest.get('version', '0')}-chrome.zip"
+    dest = a.out / zip_name(s)
     digest = build_zip(s, dest)
     print(f"\nwrote {dest} ({kb(dest.stat().st_size)})\nsha256 {digest}")
     return 0

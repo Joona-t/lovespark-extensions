@@ -3,19 +3,27 @@
 Each check returns (ok, reason). A failed check HOLDS the release for Joona;
 nothing here ever changes a store item. Reads tools/fleet-test/store-items.json
 (read-only) and the extension folder. State lives in tools/ship/state/
-(git-ignored): releases.jsonl, submissions.jsonl, rejected.json.
+(git-ignored): releases.jsonl, submissions.jsonl, rejected.json, skips.jsonl,
+evidence/<folder>.json. The package itself is built by tools/build/package.py.
 """
 
 from __future__ import annotations
 
 import fnmatch
 import hashlib
-import io
 import json
+import os
 import re
+import shutil
+import subprocess
+import sys
 import zipfile
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "build"))
+import package as builder  # noqa: E402  tools/build/package.py: the one package definition
 
 Result = tuple[bool, str]
 
@@ -243,8 +251,20 @@ def read_previous_manifest(path: Path) -> dict:
 
 
 # ------------------------------------------------------------ package files
+#
+# What goes into the package is decided in ONE place: tools/build/package.py.
+# One rule, in order:
+#   1. a file ships when the manifest, a shipped page/stylesheet/script, the
+#      folder's package-include.txt, or an include glob (registry `ship_include`,
+#      `--include`) reaches it, unless it is a never-shipped dev file (tests,
+#      docs, *.md, dotfiles, zips, _metadata, ...);
+#   2. every other file must be acknowledged by an exclude glob (registry
+#      `ship_exclude`, `--exclude`) or the release is held: extensions build
+#      paths at run time (the cursor pack loads `css/${pack}.css`), so "not
+#      reached" does not prove "not needed".
+# The gate adds safety scans the builder does not do (secret files and tokens,
+# absolute home paths) over the builder's own file list.
 
-LEGAL_FILES = re.compile(r"^(LICEN[CS]E|NOTICE|ATTRIBUTION|COPYING)([.\-_].*)?$", re.I)
 SECRET_NAMES = re.compile(
     r"(^\.env(\..*)?$|\.pem$|\.key$|\.p12$|\.pfx$|\.keystore$|^id_(rsa|dsa|ecdsa|ed25519)$|"
     r"^credentials(\..*)?\.json$|service[-_]?account.*\.json$|^\.npmrc$|^\.netrc$|\.crx$)", re.I)
@@ -263,194 +283,204 @@ SECRET_CONTENT = [
 HOME_PATH = re.compile(rb"(?:(?<![A-Za-z0-9._\-/])|(?<=file://))(/U[s]ers/[A-Za-z0-9._\-]+/|/h[o]me/[A-Za-z0-9._\-]+/)"
                        rb"|(?<![A-Za-z0-9])[A-Za-z]:\\\\?Users\\\\?[A-Za-z0-9._\-]+")
 TEXT_EXT = {".js", ".mjs", ".html", ".htm", ".css", ".json", ".txt", ".md", ".svg", ".xml"}
-REF_EXT = r"(?:js|mjs|css|html?|json|png|jpe?g|gif|svg|webp|ico|woff2?|ttf|otf|mp3|ogg|wav|mp4|webm|txt|wasm)"
-
-
-def _norm(folder: Path, base: PurePosixPath, ref: str) -> str | None:
-    ref = ref.split("#")[0].split("?")[0].strip()
-    if not ref or re.match(r"^[a-z][a-z0-9+.\-]*:", ref, re.I) or ref.startswith("//"):
-        return None
-    p = PurePosixPath(ref.lstrip("/")) if ref.startswith("/") else base / ref
-    parts: list[str] = []
-    for part in p.parts:
-        if part in ("", "."):
-            continue
-        if part == "..":
-            if not parts:
-                return None
-            parts.pop()
-        else:
-            parts.append(part)
-    rel = "/".join(parts)
-    return rel if rel and (folder / rel).is_file() else None
-
-
-def _manifest_refs(m: dict) -> list[str]:
-    refs: list[str] = []
-
-    def add(v):
-        if isinstance(v, str):
-            refs.append(v)
-        elif isinstance(v, dict):
-            for x in v.values():
-                add(x)
-        elif isinstance(v, list):
-            for x in v:
-                add(x)
-
-    add(m.get("icons"))
-    for k in ("action", "browser_action", "page_action"):
-        a = m.get(k) or {}
-        add(a.get("default_icon"))
-        add(a.get("default_popup"))
-    bg = m.get("background") or {}
-    add(bg.get("service_worker"))
-    add(bg.get("scripts"))
-    add(bg.get("page"))
-    for cs in m.get("content_scripts") or []:
-        add(cs.get("js"))
-        add(cs.get("css"))
-    add(m.get("options_page"))
-    add((m.get("options_ui") or {}).get("page"))
-    add((m.get("side_panel") or {}).get("default_path"))
-    add(m.get("devtools_page"))
-    add(m.get("chrome_url_overrides"))
-    add((m.get("sandbox") or {}).get("pages"))
-    for r in (m.get("declarative_net_request") or {}).get("rule_resources") or []:
-        add(r.get("path"))
-    add((m.get("theme") or {}).get("images"))
-    return refs
-
-
-def allowed_files(folder: Path, manifest: dict) -> tuple[set[str], list[str]]:
-    """Files the package may contain, and manifest references that are missing.
-    = manifest.json + _locales + legal files + everything reachable from the
-    manifest, following references in shipped HTML, CSS and JS."""
-    folder = Path(folder)
-    all_files = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
-    allowed = {"manifest.json"}
-    allowed |= {f for f in all_files if f.startswith("_locales/") and f.endswith("messages.json")}
-    allowed |= {f for f in all_files if "/" not in f and LEGAL_FILES.match(f)}
-    missing = []
-    queue = []
-    for r in _manifest_refs(manifest):
-        n = _norm(folder, PurePosixPath("."), r)
-        if n:
-            queue.append(n)
-        else:
-            missing.append(r)
-    for w in manifest.get("web_accessible_resources") or []:
-        res = w.get("resources") if isinstance(w, dict) else [w]
-        for pat in res or []:
-            hits = [f for f in all_files if fnmatch.fnmatchcase(f, pat.lstrip("/"))]
-            if not hits:
-                missing.append(pat)
-            queue += hits
-    ref_re = {
-        ".html": [rb'(?:src|href)\s*=\s*["\']([^"\']+)["\']'],
-        ".htm": [rb'(?:src|href)\s*=\s*["\']([^"\']+)["\']'],
-        ".css": [rb'url\(\s*["\']?([^"\')]+)["\']?\s*\)', rb'@import\s+["\']([^"\']+)["\']'],
-        ".js": [rb'["\'`]([^"\'`\s]+\.' + REF_EXT.encode() + rb')["\'`]'],
-        ".mjs": [rb'["\'`]([^"\'`\s]+\.' + REF_EXT.encode() + rb')["\'`]'],
-        ".json": [rb'"([^"\s]+\.' + REF_EXT.encode() + rb')"'],
-    }
-    while queue:
-        f = queue.pop()
-        if f in allowed:
-            continue
-        allowed.add(f)
-        pats = ref_re.get(PurePosixPath(f).suffix.lower())
-        if not pats:
-            continue
-        data = (folder / f).read_bytes()
-        base = PurePosixPath(f).parent
-        for pat in pats:
-            for m in re.finditer(pat, data):
-                ref = m.group(1).decode("utf-8", "replace")
-                # JS/JSON strings may be relative to the file or to the root.
-                for cand in (_norm(folder, base, ref), _norm(folder, PurePosixPath("."), ref)):
-                    if cand and cand not in allowed:
-                        queue.append(cand)
-    # Names starting with "_" are reserved by Chrome (only _locales may ship).
-    allowed = {f for f in allowed if not any(p.startswith("_") and p != "_locales"
-                                            for p in f.split("/"))}
-    return allowed, missing
-
-
-# Files that are never part of an extension and are left out without asking.
-# Anything else the manifest does not reach is HELD, never silently dropped:
-# extensions build paths at run time (the cursor pack loads `css/${pack}.css`),
-# so "not referenced" does not prove "not needed".
-DEV_ONLY = ("*.md", ".*", "*/.*", "*.py", "*.pyc", "__pycache__/*", "*/__pycache__/*",
-            "package.json", "package-lock.json", "node_modules/*", "tests/*", "test/*",
-            "cws-shots/*", "screenshots/*", "_metadata/*", "*.zip", "*.sh")
 
 
 def _matches(f: str, globs) -> bool:
-    return any(fnmatch.fnmatchcase(f, g) for g in globs)
+    return any(builder.glob_files([f], g) for g in globs)
 
 
-def check_package(folder: Path, manifest: dict, include=(), exclude=()
-                  ) -> tuple[Result, set[str], list[str]]:
-    """Returns ((ok, reason), files to ship, files left out).
-    include / exclude: globs (registry `ship_include` / `ship_exclude`, or
-    --include / --exclude) that settle files the manifest does not reach."""
-    folder = Path(folder)
-    allowed, missing = allowed_files(folder, manifest)
-    all_files = sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file())
-    problems = []
-    secret_named = [f for f in all_files if SECRET_NAMES.search(PurePosixPath(f).name)]
-    if secret_named:
-        problems.append("secret-like files in the folder: " + ", ".join(secret_named))
-    left_out, unknown = [], []
-    for f in all_files:
-        if f in allowed:
-            continue
-        if _matches(f, include) and not f.startswith("_metadata/"):
-            allowed.add(f)
-        elif _matches(f, exclude) or _matches(f, DEV_ONLY):
-            left_out.append(f)
+def _short(names: list[str], n: int = 30) -> str:
+    return ", ".join(names[:n]) + (f", ... (+{len(names) - n})" if len(names) > n else "")
+
+
+@dataclass
+class Package:
+    """The builder's verdict on a folder. `data` is empty when it may not be built."""
+    scan: "builder.Scan"
+    files: list[str]                       # shipped, sorted
+    left_out: list[tuple[str, str]]        # (file, why) acknowledged or never shipped
+    unsettled: list[str]                   # not reached, not acknowledged: holds
+    refusals: list[str]                    # builder errors: holds, no zip
+    data: bytes = b""
+    sha256: str = ""
+
+
+def build_package(folder: Path, include=(), exclude=()) -> Package:
+    """Run tools/build/package.py's scan with the registry/CLI include globs."""
+    include, exclude = list(include), list(exclude)
+    s = builder.scan(Path(folder), include)
+    refusals = builder.refusals(s, include)
+    left_out, unsettled = [], []
+    for rel, _size, why in builder.excluded(s):
+        if why != "not reached":
+            left_out.append((rel, why))
+        elif _matches(rel, exclude):
+            left_out.append((rel, "ship_exclude"))
         else:
-            unknown.append(f)
-    if missing:
-        problems.append("manifest references missing files: " + ", ".join(missing))
-    if unknown:
-        shown = ", ".join(unknown[:30]) + (f", ... (+{len(unknown) - 30})" if len(unknown) > 30 else "")
-        problems.append(f"{len(unknown)} files are not reached from the manifest (loaded at "
-                        "run time? settle each with ship_include or ship_exclude): " + shown)
-    for f in sorted(allowed):
-        data = (folder / f).read_bytes()
+            unsettled.append(rel)
+    pkg = Package(s, sorted(s.included), left_out, unsettled, refusals)
+    if not refusals:
+        pkg.data = builder.zip_bytes(s)
+        pkg.sha256 = sha256(pkg.data)
+    return pkg
+
+
+def check_package(pkg: Package) -> Result:
+    problems = []
+    if pkg.refusals:
+        problems.append("tools/build/package.py refuses: " + "; ".join(pkg.refusals))
+    if pkg.unsettled:
+        problems.append(f"{len(pkg.unsettled)} files are not reached from the manifest (loaded at "
+                        "run time? settle each with package-include.txt / ship_include, or "
+                        "ship_exclude): " + _short(pkg.unsettled))
+    if problems:
+        return False, "; ".join(problems)
+    note = f"{len(pkg.files)} files to ship (tools/build/package.py)"
+    if pkg.left_out:
+        note += f"; {len(pkg.left_out)} left out: " + _short([f for f, _ in pkg.left_out], 40)
+    return True, note
+
+
+def check_secrets(folder: Path, pkg: Package) -> Result:
+    """No secret-like file anywhere in the folder (shipped or not), no key or
+    token inside a shipped file."""
+    folder = Path(folder)
+    problems = []
+    named = [f for f in builder.all_files(folder.resolve()) if SECRET_NAMES.search(PurePosixPath(f).name)]
+    if named:
+        problems.append("secret-like files in the folder: " + ", ".join(named))
+    for f in pkg.files:
+        data = (pkg.scan.ext / f).read_bytes()
         for rx, label in SECRET_CONTENT:
             if rx.search(data):
                 problems.append(f"{f}: contains a {label}")
-        if PurePosixPath(f).suffix.lower() in TEXT_EXT and HOME_PATH.search(data):
-            problems.append(f"{f}: contains an absolute home path")
     if problems:
-        return (False, "; ".join(problems)), allowed, left_out
-    note = f"{len(allowed)} files to ship"
-    if left_out:
-        note += f"; {len(left_out)} dev/excluded files left out: " + ", ".join(left_out[:40])
-        if len(left_out) > 40:
-            note += f", ... (+{len(left_out) - 40})"
-    return (True, note), allowed, left_out
+        return False, "; ".join(problems)
+    return True, f"no secret files in the folder, no keys or tokens in {len(pkg.files)} shipped files"
 
 
-def build_zip(folder: Path, files: set[str]) -> bytes:
-    """Deterministic zip (sorted names, fixed timestamps and modes), so the
-    same content always has the same SHA-256."""
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-        for f in sorted(files):
-            info = zipfile.ZipInfo(f, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            info.create_system = 3
-            z.writestr(info, (Path(folder) / f).read_bytes())
-    return buf.getvalue()
+def check_home_paths(pkg: Package) -> Result:
+    hits = [f for f in pkg.files if PurePosixPath(f).suffix.lower() in TEXT_EXT
+            and HOME_PATH.search((pkg.scan.ext / f).read_bytes())]
+    if hits:
+        return False, "; ".join(f"{f}: contains an absolute home path" for f in hits)
+    return True, "no absolute home paths in shipped text files"
 
 
 def sha256(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+# ------------------------------------------------------------ quality: ls-check
+
+LS_CHECK = "ls-check"
+LS_CHECK_TIMEOUT = 600
+
+
+def check_ls_check(folder: Path, shared_lib: Path) -> Result:
+    """`ls-check <folder> --json` (the repo's commit hook rules, against this
+    checkout's shared library) must report 0 failures."""
+    exe = shutil.which(LS_CHECK)
+    if not exe:
+        return False, ("ls-check is not installed (it comes from Apps & Tools/lovespark-a11y-toolkit); "
+                       "install it, or pass --skip-quality to release without it (recorded)")
+    env = dict(os.environ, LOVESPARK_SHARED_LIB=str(Path(shared_lib).resolve()))
+    try:
+        r = subprocess.run([exe, str(folder), "--json"], capture_output=True, text=True, env=env,
+                timeout=LS_CHECK_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        return False, f"ls-check did not finish in {LS_CHECK_TIMEOUT} s"
+    out = r.stdout or ""
+    try:
+        data = json.loads(out[out.index("{"):])
+        fails = int(data["summary"]["total_fail"])
+    except (ValueError, KeyError, TypeError):
+        return False, f"ls-check printed no JSON summary (exit {r.returncode}): {(r.stderr or out)[-300:]}"
+    failed = [c.get("id", "?") for checks in (data.get("categories") or {}).values() for c in checks
+              if not c.get("passed") and c.get("severity") == "fail"]
+    if fails or r.returncode != 0:
+        return False, f"ls-check: {fails} failure(s) (exit {r.returncode}): {', '.join(failed) or 'see ls-check'}"
+    s = data["summary"]
+    return True, f"ls-check: 0 failures ({s.get('total_pass')} pass, {s.get('total_warn')} warn)"
+
+
+# ------------------------------------------------- quality: recorded probe runs
+
+EVIDENCE_MAX_AGE = timedelta(days=3)
+VERDICT_LINE = re.compile(r"^(DEFECT|OK|SKIP)\b", re.M)
+
+
+def covering_probes(fleet_test: Path, folder_rel: str) -> list[str]:
+    """tools/fleet-test probe scripts (probe_*.py, probes.py) that name this folder,
+    as "privacy/x" or as "privacy" / "x"."""
+    fleet_test = Path(fleet_test)
+    if not fleet_test.is_dir() or "/" not in folder_rel:
+        return []
+    cat, name = folder_rel.rsplit("/", 1)
+    rx = re.compile(r"""["']%s["']|["']%s["']\s*/\s*["']%s["']"""
+                    % (re.escape(folder_rel), re.escape(cat), re.escape(name)))
+    scripts = sorted(fleet_test.glob("probe_*.py")) + [fleet_test / "probes.py"]
+    return [p.name for p in scripts if p.is_file() and rx.search(p.read_text(encoding="utf-8", errors="replace"))]
+
+
+def evidence_path(state: Path, folder_rel: str) -> Path:
+    return Path(state) / "evidence" / (folder_rel.strip("/").replace("/", "__") + ".json")
+
+
+def read_evidence(state: Path, folder_rel: str) -> dict:
+    f = evidence_path(state, folder_rel)
+    return json.loads(f.read_text()) if f.is_file() else {"folder": folder_rel, "runs": {}}
+
+
+def verdict_counts(output: str) -> dict[str, int]:
+    counts = {"DEFECT": 0, "OK": 0, "SKIP": 0}
+    for m in VERDICT_LINE.finditer(output):
+        counts[m.group(1)] += 1
+    return counts
+
+
+def run_passed(run: dict) -> bool:
+    """A run counts as a pass only with exit code 0, no DEFECT line and at least
+    one OK line (a run that skipped everything proves nothing)."""
+    c = run.get("counts") or {}
+    return run.get("exit_code") == 0 and c.get("DEFECT", 1) == 0 and c.get("OK", 0) >= 1
+
+
+def record_evidence(state: Path, folder_rel: str, script: str, run: dict) -> Path:
+    """The latest run of a script replaces the earlier one, pass or fail: a
+    failing run after a passing one withdraws the pass."""
+    data = read_evidence(state, folder_rel)
+    data["runs"][script] = dict(run, passed=run_passed(run))
+    f = evidence_path(state, folder_rel)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(data, indent=1, sort_keys=True) + "\n")
+    return f
+
+
+def check_evidence(state: Path, folder_rel: str, probes: list[str], digest: str,
+                   now: datetime | None = None) -> Result:
+    if not probes:
+        return True, "no tools/fleet-test probe covers this folder"
+    if not digest:
+        return False, "no package hash to match recorded probe runs against"
+    now = now or datetime.now(timezone.utc)
+    runs = read_evidence(state, folder_rel).get("runs") or {}
+    problems = []
+    for script in probes:
+        r = runs.get(script)
+        cmd = f"ship.py evidence {folder_rel} -- python locked.py {script} ..."
+        if not r:
+            problems.append(f"{script}: no recorded run (record one: {cmd})")
+        elif not run_passed(r):
+            problems.append(f"{script}: last run did not pass (exit {r.get('exit_code')}, {r.get('counts')})")
+        elif r.get("package_sha256") != digest:
+            problems.append(f"{script}: last pass was for package {str(r.get('package_sha256'))[:12]}, "
+                            f"not this one {digest[:12]} (the folder changed since: run it again)")
+        elif now - _parse_ts(r["ts"]) > EVIDENCE_MAX_AGE:
+            problems.append(f"{script}: last pass is older than {EVIDENCE_MAX_AGE.days} days ({r['ts']})")
+    if problems:
+        return False, "; ".join(problems)
+    return True, f"recorded passing runs for this package: {', '.join(probes)}"
 
 
 # --------------------------------------------------------------------- state
