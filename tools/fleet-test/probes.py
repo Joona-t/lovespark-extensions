@@ -139,9 +139,11 @@ def probe_link_cleaner(base: str, ext: Path | None):
 
 
 def probe_cursor_migration(base: str):
-    """findings/lovespark-retro-cursor.md: v1.1.44 drops the retro-pink pack, so everyone
-    who has it (the default up to 1.1.41) is moved to another cursor without being told."""
-    name = "cursor pack keeps a stored retro-pink choice"
+    """findings/lovespark-retro-cursor.md: v1.1.44 dropped the retro-pink pack and moved
+    everyone who had it (the default up to 1.1.41) to the default. v1.1.46 removes it for
+    good (Joona, 2026-12-06), so a stored retro-pink must move to its Korean replacement,
+    strawberry-milk-emoji, never to the default."""
+    name = "cursor pack moves a stored retro-pink to strawberry-milk"
     ext = ext_dir("cursor-migration", "themes/lovespark-retro-cursor")
     with browser(ext) as (ctx, _):
         extension_id(ctx, 8)
@@ -160,7 +162,7 @@ def probe_cursor_migration(base: str):
         page.wait_for_timeout(1000)
         cur = page.evaluate("() => (getComputedStyle(document.body).cursor.match(/cursors\\/[^\\/]+/) || ['none'])[0]")
         page.close()
-    if "retro-pink" in cur:
+    if "strawberry-milk-emoji" in cur:
         report(name, "OK", cur)
     else:
         report(name, "DEFECT", f"stored pack retro-pink, page shows {cur}")

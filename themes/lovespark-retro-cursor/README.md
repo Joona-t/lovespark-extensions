@@ -5,12 +5,10 @@ A retro-pink cursor pack browser extension (Manifest V3) with a cute LoveSpark a
 ## Features
 - Toggle cursors ON/OFF from popup
 - Popup themes: Seoul Y2K (서울, default), Gingham Sticker (깅엄), Holo Mochi (모찌), Neon Usagi (네온), Bubblegum
-- 17 cursor packs:
-  - 14 animated Y2K Korean packs: 9 Emoji + 5 Pointer (Cyworld Dotti, Bubble Boba, Phone Charm, Heart Locket, Cyber Butterfly):
+- 14 animated Y2K Korean cursor packs: 9 Emoji + 5 Pointer (Cyworld Dotti, Bubble Boba, Phone Charm, Heart Locket, Cyber Butterfly):
     - **Emoji** subcategory — symmetric kawaii icon as the cursor
     - **Pointer** subcategory — traditional arrow with theme decoration
     - Themes: Honey Bunny (꿀토끼), Cyworld Dotti (싸이월드), Coquette Ribbon (리본), Strawberry Milk (딸기우유), Glossy Pearl, Bubble Boba (버블티), Phone Charm (폰꽂이), Heart Locket (하트 로켓), Cyber Butterfly (나비)
-  - 3 static Classic packs: Retro Pink, Sakura Peach, Starlight Purple
 - **Animations** switch: off shows each cursor's first frame and runs nothing on pages. It starts off when the system asks for reduced motion; your own choice always wins
 - Lightweight: the still cursor is a CSS-only content script (no JavaScript in any frame, so iframes cost nothing extra); one small script in each tab's top frame steps pre-rendered PNG frames on the hovered element, only while the mouse moves and only when Animations is on (no DOM crawling, no mutation observers, no CPU when the mouse is still)
 - Settings stored locally in `chrome.storage.local` (nothing leaves the browser)
