@@ -85,3 +85,7 @@ What the October build changed (read from the diffs against 1.1.37):
 
 No later change in this repo was lost: the work captured on 2026-10-08 (commit 56714b8) is already in the package.
 **Verified:** `tools/fleet-test/package_parity.py` exits 0 (115 files, 0 not reproduced). `sweep.py` for this folder: see the 2026-12-05 audit report.
+
+## 2026-12-06: 1.1.40: `tabs` permission removed
+
+Found by the release check comparing against the live package (downloaded from Google's update server), then confirmed by asking Chromium for the warnings (`tools/fleet-test/perm_warnings.py`, `chrome.management.getPermissionWarningsByManifest`). Drops the `tabs` permission. It was redundant: Cozy's access to every site already lets it read a tab's address, and Chrome showed no extra warning for it. No change in what Cozy does. After the change: Chromium reports the same warnings as the live version.
