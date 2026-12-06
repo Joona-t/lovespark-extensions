@@ -145,6 +145,12 @@ def cmd_status(ctx: Ctx) -> int:
         targets = [it]
     else:
         targets = [it for it in ctx.items if it.get("store_id")]
+        # A public listing with no store id is never uploaded, whatever is upgraded in its
+        # folder (2026-12-06: 9 such items were silently left out of a whole round).
+        for it in ctx.items:
+            if not it.get("store_id") and str(it.get("status", "")).startswith("public"):
+                ctx.say(f"!!  public listing with no store id, never uploaded: {it.get('store_name')} "
+                        f"({it.get('folder') or 'no folder'}); add its id to the registry")
     code = EXIT_OK
     for it in targets:
         try:
