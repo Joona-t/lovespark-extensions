@@ -11,6 +11,7 @@ All notable changes to Dreamy Garden are documented here.
 - A garden of flowers that grows where you eat, and a butterfly transformation at length 20, 40, 60 …
 - Petals, a Garden Shop with six caterpillar skins, and a Dream Journal of 15 achievements, all saved on your device.
 - Swipe to steer; two quick turns in a row are both kept.
+- Power-ups, the combo meter, the butterfly timer and event messages show in a row under the board, so they never hide a tile.
 
 ### Fixed
 - Pausing no longer drains power-up timers (every game timer now runs on play time).

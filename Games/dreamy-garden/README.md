@@ -30,7 +30,8 @@ Pick one on the start screen.
 
 ### Food, combos and power-ups
 
-- **Mushroom**: 10 points × combo. Eat again within 4 seconds to build the combo: x2 from 2, x3 from 4, x4 from 6, x5 from 8. The meter on the board drains over those 4 seconds.
+- **Mushroom**: 10 points × combo. Eat again within 4 seconds to build the combo: x2 from 2, x3 from 4, x4 from 6, x5 from 8. The combo meter drains over those 4 seconds.
+- The power-up timers, combo meter, butterfly timer and event messages sit in a row **under** the board, never on it, so no tile is ever hidden.
 - **Golden mushroom**: about 1 in 12 mushrooms, gone after 6 seconds, 50 points.
 - **Moon mushroom**: appears once you are longer than 12. Shrinks you by 3.
 - **Berry trail**: 3 berries in a row. Eat all 3 within 8 seconds for a 40-point bonus.

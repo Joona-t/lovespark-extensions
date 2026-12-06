@@ -1096,6 +1096,93 @@ def probe_dreamy_panels(base=None):
     _dreamy_v2(name, body)
 
 
+# Records what the canvas draws: roundRect boxes (HUD pills are rounded boxes at
+# least 40 px wide and 10-40 px tall; mushroom stems are ~6 px, the board is 500 px)
+# and fillText strings. Installed before any page script.
+CANVAS_SPY_JS = r"""
+(() => {
+  const log = window.__lsCanvas = {rects: [], texts: []};
+  const P = CanvasRenderingContext2D.prototype;
+  const rr = P.roundRect, ft = P.fillText;
+  P.roundRect = function (x, y, w, h, ...r) { if (window.__lsSpy) log.rects.push([x, y, w, h]); return rr.call(this, x, y, w, h, ...r); };
+  P.fillText = function (t, ...a) { if (window.__lsSpy) log.texts.push(String(t)); return ft.call(this, t, ...a); };
+})();
+"""
+
+# Puts every HUD element on: all six power-ups, a combo, the butterfly and a banner,
+# draws a few frames with the spy on, and lists the gameplay cells of the board.
+HUD_SCENE_JS = r"""async ({mode, stage, date}) => {
+  if (date) window.todayKey = () => date;
+  meta.unlocked = 11;
+  startRun(mode, stage);
+  await new Promise(r => setTimeout(r, 120));
+  gs.activePowers = [0,1,2,3,4,5].map(t => ({type: t, expiresAt: gs.clock + 60000}));
+  gs.combo = 4; gs.lastEatAt = gs.clock;
+  gs.morph = {stage: 'fly', until: gs.clock + 60000};
+  showBanner('🌟 Banner test');
+  gs.powerup = {x: 0, y: 0, type: 0, spawnedAt: gs.clock};
+  window.__lsCanvas.rects = []; window.__lsCanvas.texts = [];
+  window.__lsSpy = true;
+  await new Promise(r => setTimeout(r, 150));
+  window.__lsSpy = false;
+  const cells = [];
+  for (const b of gs.level.blocks) cells.push(['block', b.x, b.y]);
+  for (const p of gs.level.portals) { cells.push(['portal', p.a.x, p.a.y]); cells.push(['portal', p.b.x, p.b.y]); }
+  for (const y of gs.level.waterRows) for (let x = 0; x < 20; x++) cells.push(['lily path', x, y]);
+  if (gs.snail) cells.push(['snail', gs.snail.x, gs.snail.y]);
+  for (const c of gs.crystals) cells.push(['crystal', c.x, c.y]);
+  cells.push(['food', gs.food.x, gs.food.y]);
+  cells.push(['power-up', gs.powerup ? gs.powerup.x : -1, gs.powerup ? gs.powerup.y : -1]);
+  const cv = document.getElementById('gameCanvas').getBoundingClientRect();
+  const hud = [...document.querySelectorAll('.run-hud .hud-chip, .run-event')]
+    .filter(e => !e.hidden && e.getBoundingClientRect().height > 0)
+    .map(e => { const r = e.getBoundingClientRect(); return {id: e.id || e.className, over: r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top}; });
+  const result = {rects: window.__lsCanvas.rects, texts: [...new Set(window.__lsCanvas.texts)], cells, hud, phase: gs.phase};
+  gs.phase = 'idle'; showScreen('start');
+  return result;
+}"""
+
+HUD_WORDS = ("Combo", "Butterfly", "Cocoon", "SPEED", "GHOST", "WRAP", "MAGNET", "SLOW-MO", "BLOOM", "Banner test")
+
+
+def probe_dreamy_hud_clear(base=None):
+    """Coordinator review of 85474a4: the combo, power-up and butterfly pills (and the
+    banner) were drawn on the board, over cells that block (clouds on 4-2), so a player
+    could die on a tile they could not see. For all 12 Journey stages and 3 Daily
+    seeds, with every HUD element switched on: the canvas must draw no HUD pill and no
+    HUD text, and the HUD shown in the page must lie outside the canvas. A pill found
+    on the canvas is reported with the gameplay cells it covers."""
+    name = "dreamy-garden v2: no HUD pill covers the board (12 stages, 3 daily seeds)"
+    ext = ext_dir("dreamy")
+    with launch(ext) as ctx:
+        ext_id = any_extension_id(ctx)
+        page = ctx.new_page()
+        page.add_init_script(CANVAS_SPY_JS)
+        page.goto(f"chrome-extension://{ext_id}/newtab.html", wait_until="load")
+        page.wait_for_function(READY_JS, timeout=5000)
+        page.bring_to_front()
+        scenes = [("journey", i, None) for i in range(12)] + [("daily", 0, d) for d in ("2026-12-06", "2026-12-07", "2027-01-15")]
+        bad, worst = [], None
+        for mode, stage, date in scenes:
+            r = page.evaluate(HUD_SCENE_JS, {"mode": mode, "stage": stage, "date": date})
+            pills = sorted({tuple(round(v) for v in q) for q in r["rects"] if q[2] >= 40 and 10 <= q[3] <= 40})
+            words = [t for t in r["texts"] if any(w in t for w in HUD_WORDS)]
+            covered = sorted({f"{k}({x},{y})" for p in pills for k, x, y in r["cells"]
+                              if x * 25 < p[0] + p[2] and x * 25 + 25 > p[0] and y * 25 < p[1] + p[3] and y * 25 + 25 > p[1]})
+            over = [h["id"] for h in r["hud"] if h["over"]]
+            tag = f"{mode} {stage + 1 if mode == 'journey' else date}"
+            # the fixed build must still show the HUD (power-ups, combo, butterfly), in the page
+            if pills or words or over or len(r["hud"]) < 3:
+                bad.append(tag)
+                if worst is None or len(covered) > len(worst[1]):
+                    worst = (tag, covered, len(pills), words[:3], over)
+        if bad:
+            t, cov, n, w, o = worst
+            report(name, "DEFECT", f"{len(bad)}/{len(scenes)} boards draw HUD on the canvas; worst {t}: {n} pills, text {w}, page HUD over canvas {o}, covering {len(cov)} gameplay cells e.g. {cov[:6]}")
+        else:
+            report(name, "OK", f"{len(scenes)}/{len(scenes)} boards: 0 HUD pills and 0 HUD texts drawn on the canvas; the page HUD lies outside the canvas")
+
+
 PROBES = {
     "porn-hosts": probe_porn_hosts_only,
     "porn-delete": probe_porn_delete_all,
@@ -1124,6 +1211,7 @@ PROBES = {
     "dreamy-butterfly": probe_dreamy_butterfly,
     "dreamy-meta": probe_dreamy_meta_persist,
     "dreamy-panels": probe_dreamy_panels,
+    "dreamy-hud": probe_dreamy_hud_clear,
     "cooked-mascot": probe_cooked_mascot_case,
     "cooked-badge": probe_cooked_badge_restart,
     "cooked-day": probe_cooked_local_day,
