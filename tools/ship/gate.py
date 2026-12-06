@@ -281,6 +281,26 @@ def check_permissions(new: dict, previous: dict | None) -> Result:
     return True, "permissions not wider than the previous package"
 
 
+def check_justified(new: dict, previous: dict | None, item: dict) -> Result:
+    """Every API permission the store item has not had before needs a written
+    justification on the dashboard's Privacy tab. The API cannot set it, and without it
+    publish fails with INVALID_ITEM_METADATA after the upload (Notes 1.0.48,
+    2026-12-06: +alarms, +contextMenus, +unlimitedStorage). Passes when each new one is
+    listed in the registry item's `justified_permissions`, which is written once the
+    justification is saved on the dashboard."""
+    if previous is None:
+        return True, "no previous package (first upload: the dashboard asks for every justification)"
+    old = set(previous.get("permissions", []))
+    done = set(item.get("justified_permissions", []))
+    need = [p for p in new.get("permissions", []) if p not in old and p not in done]
+    if need:
+        return False, ("the dashboard Privacy tab needs a justification for "
+                       + ", ".join(need) + " (the API cannot set it; publish would fail with "
+                       "INVALID_ITEM_METADATA). Save it there, then add it to `justified_permissions` "
+                       "in tools/fleet-test/store-items.json")
+    return True, "no new API permission without a dashboard justification"
+
+
 def read_previous_manifest(path: Path) -> dict:
     """Previous package given as a .zip, a folder, or a manifest.json."""
     path = Path(path)
