@@ -73,9 +73,10 @@ class Ctx:
         if os.environ.get(ENV_PUBLISHER):
             return os.environ[ENV_PUBLISHER]
         try:
-            return json.loads(self.registry_path.read_text()).get("publisher_id")
+            pub = json.loads(self.registry_path.read_text()).get("publisher_id")
         except (OSError, json.JSONDecodeError):
-            return None
+            pub = None
+        return pub or cws._keychain_read(cws.KEYCHAIN_PUBLISHER)
 
     def client(self) -> cws.Client:
         if getattr(self.args, "offline", False):

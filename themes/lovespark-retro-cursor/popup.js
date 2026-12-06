@@ -88,20 +88,13 @@ const pvText = document.getElementById("pvText");
 let currentPack = DEFAULT_PACK;
 let animationsOn = !reducedMotion.matches;
 
-// Retired packs map to their replacement, unknown ones to the default; the Classic
-// packs are valid again (restored in v1.1.45).
+// Retired packs map to their replacement, unknown ones to the default.
 const sanitizePack = PACKS.sanitize;
 
 // Same hotspots as css/<pack>.css (gen_css.mjs). With Animations on, the preview
 // uses the source SVGs, which animate the way the page's PNG frames do; with
 // Animations off it shows frame 0, as pages do.
 function previewCursors(pack) {
-  if (PACKS.isClassic(pack)) {
-    return {
-      def: `url("cursors/${pack}/cursor_default_32.png") 3 1, auto`,
-      ptr: `url("cursors/${pack}/cursor_link_32.png") 3 1, pointer`
-    };
-  }
   const isEmoji = pack.endsWith("-emoji");
   const file = (kind) => (animationsOn ? `cursors/${pack}/${kind}.svg` : `cursors/${pack}/frames/${kind}-0.png`);
   return {
@@ -115,7 +108,7 @@ function previewCursors(pack) {
 function applyChipMotion() {
   themeItems.forEach((item) => {
     const pack = item.dataset.pack;
-    if (!FRAME_COUNTS[pack]) return; // Classic packs: still PNGs already
+    if (!FRAME_COUNTS[pack]) return;
     const imgs = item.querySelectorAll(".cursor-chip img");
     ["default", "pointer"].forEach((kind, i) => {
       if (!imgs[i]) return;

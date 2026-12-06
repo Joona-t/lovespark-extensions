@@ -334,6 +334,58 @@ class TestAuth(Base):
 
 # ======================================================================= gate
 
+class TestKeychainHex(unittest.TestCase):
+    """`security find-generic-password -w` prints the value as hex when it holds a
+    newline, and the JSON key Google downloads is multi-line. Found 2026-12-06 on
+    the first real Keychain item: the reader returned hex, so the key was "not valid JSON"."""
+
+    def _run(self, stdout):
+        done = subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+        with mock.patch.object(cws.subprocess, "run", return_value=done):
+            return cws._keychain_read("lovespark-cws-sa")
+
+    def test_multiline_value_comes_back_decoded(self):
+        key = '{\n  "type": "service_account",\n  "client_email": "x@y"\n}\n'
+        self.assertEqual(json.loads(self._run(key.encode().hex() + "\n"))["type"], "service_account")
+
+    def test_one_line_value_unchanged(self):
+        key = '{"type": "service_account"}'
+        self.assertEqual(self._run(key + "\n"), key)
+
+    def test_hex_that_is_not_json_left_alone(self):
+        self.assertEqual(self._run("deadbeef\n"), "deadbeef")
+
+
+class TestTlsAndPublisher(Base):
+    def test_system_ca_added_when_python_has_none(self):
+        # 2026-12-06: python.org Python on macOS, no CA certificates -> CERTIFICATE_VERIFY_FAILED
+        fake_ctx = mock.Mock()
+        fake_ctx.get_ca_certs.return_value = []
+        with mock.patch.object(cws.ssl, "create_default_context", return_value=fake_ctx), \
+                mock.patch.dict(os.environ, {"SSL_CERT_FILE": ""}), \
+                mock.patch.object(cws.os.path, "exists", return_value=True):
+            cws._tls_context()
+        fake_ctx.load_verify_locations.assert_called_once_with(cafile=cws.SYSTEM_CA_FILE)
+
+    def test_loaded_ca_left_alone(self):
+        fake_ctx = mock.Mock()
+        fake_ctx.get_ca_certs.return_value = [{"subject": "x"}]
+        with mock.patch.object(cws.ssl, "create_default_context", return_value=fake_ctx):
+            cws._tls_context()
+        fake_ctx.load_verify_locations.assert_not_called()
+
+    def test_publisher_from_keychain_when_nothing_else_set(self):
+        seen = []
+        def kc(service):
+            seen.append(service)
+            return PUB if service == cws.KEYCHAIN_PUBLISHER else None
+        with mock.patch.dict(os.environ, {ship.ENV_PUBLISHER: ""}), \
+                mock.patch.object(cws, "_keychain_read", kc):
+            code, out, err = self.run_cli("status", SMALL)
+        self.assertEqual(code, 0, err)
+        self.assertIn(cws.KEYCHAIN_PUBLISHER, seen)
+
+
 class TestGate(Base):
     def check(self, *extra):
         return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",

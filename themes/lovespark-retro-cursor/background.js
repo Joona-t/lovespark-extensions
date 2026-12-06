@@ -4,9 +4,9 @@ const P = globalThis.LOVESPARK_PACKS;
 const K = P.KEYS;
 const REG_ID = "lovespark-cursor-css";
 
-// Never changes what a person picked: a stored pack that still exists stays (the
-// Classic packs were restored in v1.1.45 for this), a retired Pointer pack moves to
-// the same theme's Emoji pack, anything else unknown gets the default. Only a new
+// Never changes what a person picked while it exists: a stored pack that still exists
+// stays, a retired pack (the Pointer packs of v1.1.44, the three still Classic packs of
+// v1.1.46) moves to its replacement in packs.js, anything else unknown gets the default. Only a new
 // install gets DEFAULT.
 async function ensureDefaults() {
   const current = await chrome.storage.local.get([K.enabled, K.pack]);
