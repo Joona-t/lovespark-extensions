@@ -468,6 +468,19 @@ class TestLiftCap(Base):
         self.assertIn("Joona: All 12 now", (self.state / "skips.jsonl").read_text())
 
 
+class TestStatusMissingIds(Base):
+    def test_public_listing_without_store_id_is_named(self):
+        d = json.loads(self.registry.read_text())
+        d["items"][2]["status"] = "public"   # "Not Yet": a live listing nobody recorded the id of
+        self.registry.write_text(json.dumps(d))
+        code, out, err = self.run_cli("status")
+        self.assertIn("public listing with no store id, never uploaded: Not Yet", out + err)
+
+    def test_draft_without_store_id_is_quiet(self):
+        code, out, err = self.run_cli("status")
+        self.assertNotIn("never uploaded", out + err)
+
+
 class TestGate(Base):
     def check(self, *extra):
         return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",
