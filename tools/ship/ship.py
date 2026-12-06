@@ -258,6 +258,7 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
         why = (f"{why.replace(' (HOLD for Joona)', '')}; but {wwhy}" if wok else f"{why}; {wwhy}")
         ok = wok
     results.append(("permissions", ok, f"{why} (previous: {prev_src})"))
+    results.append(("justifications", *gate.check_justified(manifest, prev, it)))
     pkg = package_for(ctx, folder, it)
     results.append(("package files", *gate.check_package(pkg)))
     results.append(("secrets", *gate.check_secrets(folder, pkg)))
