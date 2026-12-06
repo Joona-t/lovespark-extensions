@@ -1,5 +1,16 @@
 # Bugs & Iterations
 
+## 2026-12-06: FIX — the run HUD covered blocking tiles; it now lives off the board (v1.0.33)
+
+Review of 85474a4: in Journey 4-2 the "Combo" pill (bottom left) covered the cloud tiles in that corner and the SLOW-MO pill sat on the top-left cloud row. Clouds block, so a player could die on a tile they could not see; the same held for any layout, the Daily generator, crystals, food, power-ups, lily paths, portals and the snail.
+
+- **Root cause.** The power-up, combo and butterfly pills and the event banner were drawn on the 500x500 canvas, whose every pixel is a game cell. The earlier mitigation (near-opaque pills that fade near the head) hid the cells better, not less.
+- **Fix at the source.** The HUD moved out of the canvas into a page row under the board (`#run-hud`: power-up chips left, combo meter and butterfly timer right) plus an event line (`#run-event`). Nothing is drawn over the board but the short "+10" texts, so no layout, seed or spawner needs a reserved zone. With 4+ power-ups the chips show icons only, so the row always fits 500 px. The row is `aria-hidden`; its events are still announced in the polite live region. Values are written to the DOM only when they change.
+- **Check that fails on the defect.** `probe_games.py dreamy-hud`: for all 12 Journey stages and 3 Daily seeds, with all six power-ups, a combo, the butterfly and a banner on, it spies on the canvas (`roundRect` pills, `fillText` HUD words) and checks the page HUD lies outside the canvas. On 85474a4: DEFECT, 15/15 boards, worst stage 2-3 (the probe's "journey 6"), 9 distinct pills covering 38 gameplay cells. After: OK 15/15.
+
+**Verified:** `probe_games.py dreamy` 12 OK; `ls-check --strict` 0 fail; 34 screenshots plus the worst HUD case (6 power-ups + combo + butterfly + event) at 1280x800 and 1024x768, layout check 0 issues, looked at.
+**Files:** game.js, newtab.html, styles.css, README.md, CHANGELOG.md; tools/fleet-test/probe_games.py.
+
 ## 2026-12-06: ITER — Dreamy Garden v2: modes, biomes, combos, garden, butterfly, shop and journal (v1.0.33)
 
 Joona: "Can you make it a lot more complex? Like, I feel like it's just so basic right now." Built to `DESIGN-v2.md`, every section.

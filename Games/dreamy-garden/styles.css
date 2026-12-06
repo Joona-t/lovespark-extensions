@@ -466,6 +466,50 @@ body {
 }
 .stage-biome { font-size: 0.88rem; font-weight: 600; color: #f3e8ff; }
 
+/* --- Run HUD (off the board) --------------------- */
+.run-hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 500px;
+    max-width: 100%;
+    height: 34px;
+    padding: 0 6px;
+}
+.hud-powers, .hud-right { display: flex; gap: 6px; align-items: center; }
+.hud-chip {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    height: 30px;
+    padding: 3px 8px;
+    background: rgba(26, 10, 46, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    border-radius: 9px;
+}
+.hud-chip.hud-wide { width: 96px; }
+.hud-power { width: 78px; }
+/* With four or more power-ups at once only their icons show, so the row always fits. */
+.run-hud.compact .hud-power { width: 38px; }
+.run-hud.compact .hud-plabel { display: none; }
+.hud-label { display: flex; gap: 4px; align-items: center; font-size: 0.66rem; font-weight: 700; color: #ffffff; white-space: nowrap; line-height: 1; }
+.hud-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+.hud-fill { display: block; height: 100%; width: 100%; border-radius: 2px; background: #f9a8d4; transform-origin: left center; }
+.run-event {
+    width: 500px;
+    max-width: 100%;
+    height: 20px;
+    margin-top: -6px;
+    text-align: center;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 20px;
+    color: #ffe8f4;
+    white-space: nowrap;
+}
+
 /* --- Run status strip ---------------------------- */
 .run-strip {
     display: flex;

@@ -127,6 +127,24 @@
             </section>
         </div>
 
+        <!-- Run HUD: power-ups, combo meter, butterfly timer and the event line live
+             here, off the board, so they never hide a tile. Events are also announced
+             through the live region below, so this row is hidden from screen readers. -->
+        <div class="run-hud" id="run-hud" aria-hidden="true">
+            <div class="hud-powers" id="hud-powers"></div>
+            <div class="hud-right">
+                <div class="hud-chip hud-wide" id="hud-combo" hidden>
+                    <span class="hud-label" id="hud-combo-label">Combo</span>
+                    <span class="hud-bar"><span class="hud-fill" id="hud-combo-fill"></span></span>
+                </div>
+                <div class="hud-chip hud-wide" id="hud-fly" hidden>
+                    <span class="hud-label" id="hud-fly-label">🦋 Butterfly x2</span>
+                    <span class="hud-bar"><span class="hud-fill" id="hud-fly-fill"></span></span>
+                </div>
+            </div>
+        </div>
+        <p class="run-event" id="run-event" aria-hidden="true"></p>
+
         <!-- Run status: mode, goal, petals -->
         <div class="run-strip" id="run-strip">
             <span id="run-mode" class="run-item">🗺️ Journey 1-1 · Meadow</span>

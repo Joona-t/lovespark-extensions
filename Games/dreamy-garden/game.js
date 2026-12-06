@@ -1866,6 +1866,7 @@ function showScreen(screen, note = null) {
     elJourneyStart.textContent = journeyStartText();
     elOverlay.classList.remove('hidden');
     updateStrip();
+    updateHud();   // the loop may already be at rest (reduced motion): clear a finished run's HUD now
     elBtn.focus();
     requestFrame();
 }
@@ -2168,116 +2169,79 @@ window.addEventListener('pagehide', () => {
     saveMeta();
 });
 
-// ─── HUD ────────────────────────────────────────────────────────────────────
+// ─── HUD (in the page, off the board) ───────────────────────────────────────
 
-/**
- * HUD pills sit on the board. Their background is near-opaque so no art shows
- * through their text, and they fade back while the head is close, so the cells
- * under them stay visible when it matters.
- */
-function hudAlpha(x, y, w, h) {
-    const head = gs.snake[0];
-    if (!head || gs.phase !== 'playing') return 1;
-    const hx = head.x * CELL + CELL / 2, hy = head.y * CELL + CELL / 2, pad = CELL * 2.5;
-    return hx > x - pad && hx < x + w + pad && hy > y - pad && hy < y + h + pad ? 0.25 : 1;
+// The power-up chips, combo meter, butterfly timer and event line sit in a row
+// under the canvas. Drawn on the board they covered cells, blocking ones included
+// (clouds on 4-2), so a player could die on a tile they could not see. Values are
+// written only when they change.
+const elHud      = document.getElementById('run-hud');
+const elHudPow   = document.getElementById('hud-powers');
+const elCombo    = document.getElementById('hud-combo');
+const elComboLbl = document.getElementById('hud-combo-label');
+const elComboFil = document.getElementById('hud-combo-fill');
+const elFly      = document.getElementById('hud-fly');
+const elFlyLbl   = document.getElementById('hud-fly-label');
+const elFlyFil   = document.getElementById('hud-fly-fill');
+const elEvent    = document.getElementById('run-event');
+
+const powerChips = POWERUP_TYPES.map(def => {
+    const chip = makeEl('div', 'hud-chip hud-power');
+    chip.hidden = true;
+    chip.title = def.label;
+    const label = makeEl('span', 'hud-label');
+    label.append(makeEl('span', '', def.icon), makeEl('span', 'hud-plabel', def.label));
+    const bar = makeEl('span', 'hud-bar');
+    const fill = makeEl('span', 'hud-fill');
+    fill.style.background = def.color;
+    bar.appendChild(fill);
+    chip.append(label, bar);
+    elHudPow.appendChild(chip);
+    return { chip, fill, last: -1 };
+});
+
+const hudCache = new Map();
+function setOnce(el, prop, value) {
+    const k = el.id + prop;
+    if (hudCache.get(k) === value) return;
+    hudCache.set(k, value);
+    if (prop === 'text') el.textContent = value;
+    else if (prop === 'hidden') el.hidden = value;
+    else el.style.transform = value;
 }
-const HUD_BG = 'rgba(16, 6, 32, 0.86)';
+const scale = f => `scaleX(${Math.max(0, Math.min(1, f)).toFixed(2)})`;
 
-function drawPowerupHUD() {
-    if (gs.activePowers.length === 0) return;
-    ctx.globalAlpha = hudAlpha(8, 8, 94, gs.activePowers.length * 26);
-
-    const barW = 60;
-    const barH = 6;
-    const rowH = 22;
-    const startX = 8;
-    const startY = 8;
-
-    for (let i = 0; i < gs.activePowers.length; i++) {
-        const pw = gs.activePowers[i];
-        const def = POWERUP_TYPES[pw.type];
-        const remaining = Math.max(0, pw.expiresAt - gs.clock);
-        const fraction = remaining / def.duration;
-        const y = startY + i * (rowH + 4);
-
-        // Background pill
-        ctx.fillStyle = HUD_BG;
-        ctx.beginPath();
-        ctx.roundRect(startX, y, barW + 34, rowH, 6);
-        ctx.fill();
-
-        // Icon
-        ctx.font = '12px system-ui';
-        ctx.textAlign = 'left';
-        ctx.fillStyle = def.color;
-        ctx.fillText(def.icon, startX + 4, y + 15);
-
-        // Label
-        ctx.font = 'bold 9px system-ui';
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        ctx.fillText(def.label, startX + 20, y + 11);
-
-        // Timer bar background
-        const bx = startX + 20;
-        const by = y + rowH - barH - 2;
-        ctx.fillStyle = 'rgba(255,255,255,0.12)';
-        ctx.beginPath();
-        ctx.roundRect(bx, by, barW, barH, 3);
-        ctx.fill();
-
-        // Timer bar fill (flashes when low)
-        let barAlpha = 1;
-        if (fraction < 0.25 && !REDUCED_MOTION) barAlpha = 0.5 + 0.5 * Math.sin(gs.frame * 0.3);
-        ctx.fillStyle = rgba(def.color, 0.8 * barAlpha);
-        ctx.beginPath();
-        ctx.roundRect(bx, by, barW * fraction, barH, 3);
-        ctx.fill();
+function updateHud() {
+    const live = gs.phase === 'playing' || gs.phase === 'paused';
+    // Power-ups
+    let shown = 0;
+    POWERUP_TYPES.forEach((def, i) => {
+        const p = live && gs.activePowers.find(a => a.type === i);
+        const pc = powerChips[i];
+        pc.chip.hidden = !p;
+        if (!p) return;
+        shown++;
+        const f = Math.round(Math.max(0, p.expiresAt - gs.clock) / def.duration * 100) / 100;
+        if (f !== pc.last) { pc.last = f; pc.fill.style.transform = scale(f); }
+    });
+    elHud.classList.toggle('compact', shown >= 4);
+    // Combo meter (drains over the 4 s window)
+    const combo = live && gs.combo > 0 && gs.mode !== 'classic';
+    setOnce(elCombo, 'hidden', !combo);
+    if (combo) {
+        setOnce(elComboLbl, 'text', `Combo ${gs.combo} · x${comboMultiplier()}`);
+        setOnce(elComboFil, 'transform', scale(Math.max(0, COMBO_WINDOW_MS - (gs.clock - gs.lastEatAt)) / COMBO_WINDOW_MS));
     }
-    ctx.globalAlpha = 1;
-}
-
-function hudPill(x, y, w, h, label, color, fraction) {
-    ctx.globalAlpha = hudAlpha(x, y, w, h);
-    ctx.fillStyle = HUD_BG;
-    ctx.beginPath(); ctx.roundRect(x, y, w, h, 7); ctx.fill();
-    ctx.font = 'bold 11px system-ui';
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffffff';
-    ctx.fillText(label, x + 8, y + 13);
-    ctx.fillStyle = 'rgba(255,255,255,0.14)';
-    ctx.beginPath(); ctx.roundRect(x + 8, y + h - 8, w - 16, 4, 2); ctx.fill();
-    ctx.fillStyle = color;
-    ctx.beginPath(); ctx.roundRect(x + 8, y + h - 8, Math.max(0, (w - 16) * fraction), 4, 2); ctx.fill();
-    ctx.globalAlpha = 1;
-}
-
-/** Combo meter (bottom left), butterfly timer (bottom right), banner (top centre). */
-function drawRunHUD() {
-    if (gs.combo > 0 && gs.mode !== 'classic') {
-        const left = Math.max(0, COMBO_WINDOW_MS - (gs.clock - gs.lastEatAt)) / COMBO_WINDOW_MS;
-        hudPill(8, SIZE - 34, 112, 26, `Combo ${gs.combo} · x${comboMultiplier()}`, '#f9a8d4', left);
+    // Cocoon / butterfly
+    const m = live && gs.morph;
+    setOnce(elFly, 'hidden', !m);
+    if (m) {
+        const flying = m.stage === 'fly';
+        setOnce(elFlyLbl, 'text', flying ? '🦋 Butterfly x2' : '🐛 Cocoon…');
+        setOnce(elFlyFil, 'transform', scale(flying ? Math.max(0, m.until - gs.clock) / BUTTERFLY_MS : 1));
     }
-    if (gs.morph) {
-        const flying = gs.morph.stage === 'fly';
-        const left = flying ? Math.max(0, gs.morph.until - gs.clock) / BUTTERFLY_MS : 1;
-        hudPill(SIZE - 120, SIZE - 34, 112, 26, flying ? '🦋 Butterfly x2' : '🐛 Cocoon…', '#fbcfe8', left);
-    }
-    if (gs.banner) {
-        ctx.font = 'bold 15px system-ui';
-        const w = Math.min(300, ctx.measureText(gs.banner.text).width + 32);
-        const x = (SIZE - w) / 2, y = 10;
-        const t = (gs.banner.until - gs.clock) / BANNER_MS;
-        ctx.globalAlpha = Math.min(1, t * 4);
-        ctx.fillStyle = 'rgba(26, 10, 46, 0.82)';
-        ctx.beginPath(); ctx.roundRect(x, y, w, 30, 15); ctx.fill();
-        ctx.strokeStyle = 'rgba(249,168,212,0.6)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-        ctx.fillStyle = '#fbcfe8';
-        ctx.textAlign = 'center';
-        ctx.fillText(gs.banner.text, SIZE / 2, y + 20, w - 20);
-        ctx.globalAlpha = 1;
-    }
+    // Event line (stage goal, achievements, butterfly, daily goal)
+    setOnce(elEvent, 'text', live && gs.banner ? gs.banner.text : '');
 }
 
 // ─── Game Loop ───────────────────────────────────────────────────────────────
@@ -2340,8 +2304,7 @@ function gameLoop(ts) {
 
     if (gs.snake.length) drawSnake(progress);
     drawFloats();
-    drawPowerupHUD();
-    drawRunHUD();
+    updateHud();
 
     if (wantsAnotherFrame()) requestFrame();
     else gs.lastTs = 0;
