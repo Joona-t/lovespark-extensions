@@ -1,0 +1,4 @@
+# Injected by newtab-gate.js at run time (not referenced from newtab.html):
+levels.js
+meta.js
+game.js
