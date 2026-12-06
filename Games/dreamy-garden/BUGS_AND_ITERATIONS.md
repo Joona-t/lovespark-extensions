@@ -1,5 +1,21 @@
 # Bugs & Iterations
 
+## 2026-12-06: ITER — Dreamy Garden v2: modes, biomes, combos, garden, butterfly, shop and journal (v1.0.33)
+
+Joona: "Can you make it a lot more complex? Like, I feel like it's just so basic right now." Built to `DESIGN-v2.md`, every section.
+
+- **Modes.** Journey (12 hand-made 20x20 layouts in `levels.js`, goals 6 to 16 mushrooms, highest unlocked stage saved, start from any unlocked stage), Zen (walls wrap, a self-bite trims the tail behind it), Classic (v1 rules: +1 per mushroom, v1's three power-ups, `dg_best` kept), Daily Dream (mulberry32 seeded by the local date: biome, mirrored obstacles, goal 100-300, best per day).
+- **Biomes.** Meadow snail (bump = -2 segments, it crawls off), Moonlit Pond lily pads drifting along water rows (block), Crystal Cave crystals sprouting away from the head and its next 4 cells (12 s), Starlight Clouds portal pairs (each portal's four neighbours kept open in every layout, checked by script).
+- **Scoring.** 10 × combo (x1-x5 on a 4 s window, meter on the board), golden 50 (8%, 6 s), moon -3 segments 5 pts (length > 12), berry trail +40 within 8 s. Magnet, Slow-mo, Bloom power-ups.
+- **Garden and butterfly.** A flower blooms (2 s) on every mushroom eaten; Journey keeps them for the stage, other modes fade them after 25 s. Cocoon 0.7 s then butterfly 8 s at length 20/40/60: flies over everything, walls wrap, points x2, lands only on a clear cell.
+- **Between runs.** `meta.js`: `dg_meta` versioned JSON, sanitised field by field (corrupt JSON and wrong types fall back to defaults; checked). Petals = floor(score/10) + flowers, banked at death, stage clear, End run and `pagehide`. Garden Shop (6 skins), Dream Journal (15 achievements), unlocks announced in a polite live region and a banner on the board.
+- **UI.** Overlay screens (start with mode grid, pause with End run, game over, stage clear, journey complete) and three panels (shop, journal, stage select) that take focus, trap Tab, close on Escape and return focus. Status strip under the board (mode, goal, petals). Swipe on the canvas. A two-deep turn queue replaces v1's one-turn lock (P1-5 from the store audit).
+- **Fixed on the way.** Power-up timers ran on wall time, so a pause drained them: all timers now run on `gs.clock`, play time from rAF timestamps. Interpolation streak across the board fixed for every segment after a wrap or portal (v1 fixed only the head). Hidden overlay buttons stayed in the tab order (`visibility: hidden` after the fade). `#score` keeps v1's `aria-live="polite"` (ls-check A11Y-LIVE failed when it was removed); events go to a separate polite region. Footer (3.69:1) and score labels raised to AA (5.97:1 and 9.21:1 against the lightest sampled page pixel); panels made opaque after a screenshot showed the start screen's text through the journal.
+
+**Verified:** `probe_games.py dreamy`: 11 OK (4 v1 probes + 7 new: modes, zen-trim, journey-clear + reload, combo, butterfly, meta persist, panels). The 7 new probes report DEFECT on v1.0.32 (`git archive HEAD`). A scripted mechanics pass (20 checks: portal, snail, lily, crystal, stone, butterfly over stone, golden, golden expiry, moon, berries, magnet, slow-mo, bloom, walls, Classic scoring, x5 combo, daily seed, sanitising) matched the design; a 7-mode random-play fuzz raised 0 page errors. Screenshots of 17 screens at 1280x800 and 1024x768 looked at one by one, with a DOM layout check (overlap, clipping, 8 px gaps, 32 px targets, page scroll) that was shown to fail on injected defects: 0 issues on all 34. `ls-check --strict` 0 fail.
+**Not done:** the CSS background-position/box-shadow animations (P1-1 CSS part), DPR (P1-6), `roundRect` on Firefox 109-111 (P1-4; README now states Firefox 112+ and Chrome 99+, the manifest's `strict_min_version` is unchanged), fonts and locales (P2). Daily Dream obstacles are seeded; food, crystals and power-ups are random per run.
+**Files:** game.js, levels.js (new), meta.js (new), newtab.html, newtab-gate.js, styles.css, package-include.txt (new), DESIGN-v2.md (new), manifest.json, CHANGELOG.md, README.md; tools/fleet-test/probe_games.py.
+
 ## 2026-12-05: FIX — render loop rests when idle and hidden, reduced motion on the canvas, stale death overlay, Sparky (v1.0.32)
 
 Store audit of December 2026 (`docs/store-audit-2026-12/findings/dreamy-garden.md`).

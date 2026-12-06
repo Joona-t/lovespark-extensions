@@ -37,13 +37,13 @@
                 Dreamy Garden
                 <span class="title-flower" aria-hidden="true">🌸</span>
             </h1>
-            <div class="score-strip" role="status" aria-live="polite">
+            <div class="score-strip">
                 <div class="score-box">
                     <span class="score-label">Score</span>
                     <span class="score-value" id="score" aria-live="polite">0</span>
                 </div>
                 <div class="score-box">
-                    <span class="score-label">Best</span>
+                    <span class="score-label" id="best-label">Best</span>
                     <span class="score-value" id="best-score">0</span>
                 </div>
             </div>
@@ -62,25 +62,89 @@
             <!-- Overlay screens (managed by JS) -->
             <div id="overlay" class="overlay" role="dialog" aria-modal="true" aria-labelledby="overlay-title">
                 <div class="overlay-card">
-                    <h2 id="overlay-title" class="overlay-title">🌸 Dreamy Garden 🌸</h2>
-                    <p id="overlay-msg" class="overlay-msg">Guide your fuzzy caterpillar through the dreamy garden and collect sparkles!</p>
-                    <p class="overlay-hint" aria-hidden="true">🐛 ··· 🌸 ··· ✨</p>
-                    <button id="action-btn" class="action-btn" aria-label="Start the game">
-                        Start Dreaming ✨
-                    </button>
-                    <p class="overlay-controls">Arrow Keys / WASD &nbsp;·&nbsp; Space to Pause</p>
+                    <h2 id="overlay-title" class="overlay-title">🍄 Dreamy Garden 🍄</h2>
+                    <p id="overlay-msg" class="overlay-msg">Pick a dream and guide your fuzzy caterpillar.</p>
+                    <div id="mode-select" class="mode-grid" role="group" aria-label="Game mode">
+                        <button type="button" class="mode-btn" data-mode="journey" aria-pressed="true" aria-label="Journey: 12 stages in 4 biomes">
+                            <span class="mode-name" aria-hidden="true">🗺️ Journey</span>
+                            <span class="mode-desc" aria-hidden="true">12 stages · 4 biomes</span>
+                        </button>
+                        <button type="button" class="mode-btn" data-mode="zen" aria-pressed="false" aria-label="Zen: no game over, walls wrap">
+                            <span class="mode-name" aria-hidden="true">🧘 Zen</span>
+                            <span class="mode-desc" aria-hidden="true">No game over</span>
+                        </button>
+                        <button type="button" class="mode-btn" data-mode="classic" aria-pressed="false" aria-label="Classic: the original garden">
+                            <span class="mode-name" aria-hidden="true">🍄 Classic</span>
+                            <span class="mode-desc" aria-hidden="true">The original</span>
+                        </button>
+                        <button type="button" class="mode-btn" data-mode="daily" aria-pressed="false" aria-label="Daily Dream: a new garden every day">
+                            <span class="mode-name" aria-hidden="true">📅 Daily Dream</span>
+                            <span class="mode-desc" aria-hidden="true">New every day</span>
+                        </button>
+                    </div>
+                    <div id="journey-row" class="journey-row">
+                        <span id="journey-start" class="journey-start">Stage 1-1 · Meadow</span>
+                        <button type="button" id="stage-btn" class="small-btn" aria-haspopup="dialog">Choose stage</button>
+                    </div>
+                    <button type="button" id="action-btn" class="action-btn">Start Dreaming ✨</button>
+                    <button type="button" id="secondary-btn" class="small-btn" hidden>Change mode</button>
+                    <div id="meta-row" class="meta-row">
+                        <button type="button" id="shop-btn" class="small-btn" aria-haspopup="dialog" aria-label="Garden Shop">🛍️ Garden Shop</button>
+                        <button type="button" id="journal-btn" class="small-btn" aria-haspopup="dialog" aria-label="Dream Journal">📖 Dream Journal</button>
+                    </div>
+                    <p id="overlay-controls" class="overlay-controls">Arrow Keys / WASD / swipe &nbsp;·&nbsp; Space to Pause</p>
                 </div>
             </div>
+
+            <!-- Garden Shop -->
+            <section id="shop-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="shop-title" hidden>
+                <div class="panel-head">
+                    <h2 id="shop-title" class="panel-title">🛍️ Garden Shop</h2>
+                    <button type="button" class="small-btn panel-close" aria-label="Close Garden Shop">Close</button>
+                </div>
+                <p id="shop-petals" class="panel-sub">You have 0 petals</p>
+                <ul id="shop-list" class="panel-list" aria-label="Caterpillar skins"></ul>
+            </section>
+
+            <!-- Dream Journal -->
+            <section id="journal-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="journal-title" hidden>
+                <div class="panel-head">
+                    <h2 id="journal-title" class="panel-title">📖 Dream Journal</h2>
+                    <button type="button" class="small-btn panel-close" aria-label="Close Dream Journal">Close</button>
+                </div>
+                <p id="journal-count" class="panel-sub">0 of 15 dreams</p>
+                <ul id="journal-list" class="panel-list" tabindex="0" aria-label="Achievements"></ul>
+            </section>
+
+            <!-- Journey stage select -->
+            <section id="stage-panel" class="panel" role="dialog" aria-modal="true" aria-labelledby="stage-title" hidden>
+                <div class="panel-head">
+                    <h2 id="stage-title" class="panel-title">🗺️ Choose a stage</h2>
+                    <button type="button" class="small-btn panel-close" aria-label="Close stage select">Close</button>
+                </div>
+                <p class="panel-sub">Clear a stage to unlock the next one.</p>
+                <div id="stage-grid" class="stage-grid"></div>
+            </section>
+        </div>
+
+        <!-- Run status: mode, goal, petals -->
+        <div class="run-strip" id="run-strip">
+            <span id="run-mode" class="run-item">🗺️ Journey 1-1 · Meadow</span>
+            <span id="run-goal" class="run-item">🍄 0 / 6</span>
+            <span id="run-petals" class="run-item">🌸 0 petals</span>
         </div>
 
         <!-- Footer hint -->
         <footer class="game-footer" aria-label="Controls">
-            <span>↑↓←→ / WASD move</span>
-            <span>·</span>
-            <span>Space pause</span>
-            <span>·</span>
-            <span>P pause</span>
+            <span>↑↓←→ / WASD / swipe move</span>
+            <span aria-hidden="true">·</span>
+            <span>Space or P pause</span>
+            <span aria-hidden="true">·</span>
+            <span>Esc closes panels</span>
         </footer>
+
+        <!-- Achievement and stage announcements for screen readers -->
+        <p id="announcer" class="visually-hidden" role="status" aria-live="polite"></p>
     </main>
 
     <!-- Paused screen (shown when game is disabled on new tab) -->
