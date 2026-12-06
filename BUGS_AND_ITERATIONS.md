@@ -257,3 +257,15 @@ RSI: one false hold class (key-wise permissions) -> the gate had no way to ask C
 RSI: one wasted publish (draft uploaded, refused) -> the gate modelled Chrome's warnings but not the store's dashboard requirements -> `justifications` check, proven against the store's own accept/refuse history.
 
 **Resolved without the dashboard, 2026-12-06 evening.** The store API cannot set justifications (v2 has only upload, publish, cancel, rollback and deploy percentage), Claude's access to Chrome is read-only, and the Browser pane cannot load the Web Store. So Notes 1.0.49 (PR 22) ships with only `storage`, as the live 1.0.42 does. Version snapshots move to the open page, and the alarm and clipper code is removed (in history at 1.0.48). The gate passed all 14 checks, including the new `justifications`. Upload SUCCEEDED and publish returned PENDING_REVIEW, confirmed by fetchStatus (submitted 1.0.49, published 1.0.42). All 12 store items in this round are now in review.
+
+## 2026-12-06: ITER-008: Three upgraded store listings had no store ID; two submitted, review results in
+
+**Found:** of 21 registry items, 9 had `store_id: null`, so they were upgraded but never uploaded. The API can't list a publisher's items. The IDs came from store links on the website, and `fetchStatus` (which answers only for this publisher's items) confirmed four: Anti Brainrot `hjelm…`, Flappy Waifu `abbbd…`, Dreamy Garden `nllak…`, Retro Pink `ohadf…`. Three IDs on the website returned 403: other publishers' listings or old copies. Retro Pink has no folder in the repo, so it wasn't upgraded. Porn Blocker and Popup Blocker are public, but their IDs weren't found. Read Aloud, Are You Cooked and Anti-Doomscroll were never published.
+
+**Registry:** added the four IDs; set store names to the live names (with their emoji); excluded the shared-lib files these extensions never load.
+
+**Submitted:** Anti Brainrot 1.0.44 (probe_brainrot 8 OK) and Flappy Waifu 1.0.43 (probe_games 24 OK). The gate passed all 14 checks for each. Publish state PENDING_REVIEW for both, confirmed by fetchStatus.
+
+**Held:** Dreamy Garden 1.0.32 adds `storage` (used by the shared lib's theme, stats and badge code), which needs a dashboard justification; it will ship with v2.
+
+**Review results for the first round (fetchStatus 2026-12-06 evening):** 9 approved and live (cursor pack 1.1.46, Cookie Banner Blocker 1.0.41, Pomodoro 1.1.49, Cozy 1.1.40, Reddit 1.0.32, Dyslexia Reader 1.0.37, Focus Blossom 1.0.52, Link Cleaner 1.0.10, Sponsor Skip 2.0.40). Pink Ad Blocker 1.1.3 and Notes 1.0.49 are pending. **Aaron 1.0.28 was REJECTED.** The API gives no reason, and none was found in the linked Gmail; the old 1.0.0 stays live.
