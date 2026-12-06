@@ -160,3 +160,7 @@ shared-lib ITER-003 / lovespark-shared-lib@7690133) and bumped the manifest patc
 so removal is cascade-neutral — zero visual change. Fleet guard Gate 4 green on the live
 tree 2026-07-09; `ls-check` samples (lovespark-breathe 41 pass / 0 fail,
 lovespark-task-anchor 42 pass / 0 fail) after the fleet-wide sync.
+
+## 2026-12-06: 1.0.37: `tabs` permission removed
+
+Found by the release check comparing against the live package (downloaded from Google's update server), then confirmed by asking Chromium for the warnings (`tools/fleet-test/perm_warnings.py`, `chrome.management.getPermissionWarningsByManifest`). Drops the `tabs` permission, added by an automated pass after 1.0.8. It would have made Chrome show a new "Read your browsing history" warning and turn the extension off for everyone until they accepted it. It was not needed: the popup gets the page address from `activeTab`, and the badge only uses tab ids. After the change: Chromium reports the same warnings as the live version.

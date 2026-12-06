@@ -253,6 +253,10 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
     results.append(("name", *gate.check_name(folder, manifest, it)))
     prev, prev_src = _previous_manifest(ctx, it)
     ok, why = gate.check_permissions(manifest, prev)
+    if not ok and prev is not None:
+        wok, wwhy = gate.check_warnings_evidence(ctx.state, it["folder"], manifest, prev)
+        why = (f"{why.replace(' (HOLD for Joona)', '')}; but {wwhy}" if wok else f"{why}; {wwhy}")
+        ok = wok
     results.append(("permissions", ok, f"{why} (previous: {prev_src})"))
     pkg = package_for(ctx, folder, it)
     results.append(("package files", *gate.check_package(pkg)))
@@ -274,7 +278,15 @@ def run_gate(ctx: Ctx, folder: Path, *, need_status: bool):
     results.append(("probe evidence", *gate.check_evidence(ctx.state, rel, probes, pkg.sha256)))
     if pkg.sha256:
         results.append(("rejected hash", *gate.check_not_rejected(ctx.state, it["store_id"], pkg.sha256)))
-    results.append(("weekly cap", *gate.check_weekly_cap(ctx.state, it, ctx.items)))
+    ok, why = gate.check_weekly_cap(ctx.state, it, ctx.items)
+    lift = getattr(ctx.args, "lift_cap", None)
+    if not ok and lift:
+        ctx.say(f"!!  weekly cap lifted: {lift}")
+        gate.append_jsonl(ctx.state / "skips.jsonl", {
+            "ts": _now(), "cmd": ctx.args.cmd, "folder": rel, "store_id": it.get("store_id"),
+            "skipped": "weekly cap", "cap_result": why, "reason": lift})
+        ok, why = True, f"lifted ({why}): {lift}"
+    results.append(("weekly cap", ok, why))
     return it, manifest, results, pkg, status
 
 
@@ -556,6 +568,9 @@ def build_parser() -> Parser:
                        help="do not run ls-check (printed loudly and recorded in state/skips.jsonl)")
         s.add_argument("--ack-pr", action="append", type=int, metavar="NUMBER",
                        help="release although this open pull request touches the folder "
+                            "(recorded in state/skips.jsonl)")
+        s.add_argument("--lift-cap", metavar="REASON",
+                       help="release past the weekly cap, with Joona's words as the reason "
                             "(recorded in state/skips.jsonl)")
         if name == "check":
             s.add_argument("--offline", action="store_true",

@@ -386,6 +386,62 @@ class TestTlsAndPublisher(Base):
         self.assertIn(cws.KEYCHAIN_PUBLISHER, seen)
 
 
+class TestWarningsEvidence(unittest.TestCase):
+    """A manifest wider key by key passes only when Chromium's warning comparison was
+    recorded for exactly these manifests and adds nothing (2026-12-06: cursor pack
+    host_permissions <all_urls> under a live <all_urls> content script adds no warning;
+    the Dyslexia Reader's tabs adds "Read your browsing history")."""
+    NEW = {"manifest_version": 3, "version": "1.0.1", "permissions": ["storage", "tabs"]}
+    OLD = {"manifest_version": 3, "version": "1.0.0", "permissions": ["storage"]}
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+
+    def _rec(self, **kw):
+        rec = {"digest": gate.warning_digest(self.NEW, self.OLD), "added": [], "live_warnings": []}
+        rec.update(kw)
+        f = gate.warnings_evidence_path(self.tmp, "cat/ext")
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(rec))
+
+    def test_structural_widening_still_detected(self):
+        self.assertFalse(gate.check_permissions(self.NEW, self.OLD)[0])
+
+    def test_no_evidence_holds(self):
+        self.assertFalse(gate.check_warnings_evidence(self.tmp, "cat/ext", self.NEW, self.OLD)[0])
+
+    def test_added_warning_holds(self):
+        self._rec(added=["Read your browsing history"])
+        ok, why = gate.check_warnings_evidence(self.tmp, "cat/ext", self.NEW, self.OLD)
+        self.assertFalse(ok)
+        self.assertIn("Read your browsing history", why)
+
+    def test_evidence_for_other_manifests_holds(self):
+        self._rec()
+        other = dict(self.NEW, permissions=["storage", "tabs", "history"])
+        self.assertFalse(gate.check_warnings_evidence(self.tmp, "cat/ext", other, self.OLD)[0])
+
+    def test_matching_evidence_with_nothing_added_passes(self):
+        self._rec()
+        self.assertTrue(gate.check_warnings_evidence(self.tmp, "cat/ext", self.NEW, self.OLD)[0])
+
+    def test_version_alone_does_not_invalidate(self):
+        self._rec()
+        self.assertTrue(gate.check_warnings_evidence(self.tmp, "cat/ext", dict(self.NEW, version="1.0.2"), self.OLD)[0])
+
+
+class TestLiftCap(Base):
+    def test_cap_holds_then_lift_passes_and_is_recorded(self):
+        self.add_submissions(("x1", 1), ("x2", 1), ("x3", 1))
+        args = ("check", str(self.tmp / "ext/small"), "--previous", str(self.prev_manifest))
+        code, out, err = self.run_cli(*args)
+        self.assertIn("HOLD  weekly cap", out, out + err)
+        code, out, err = self.run_cli(*args, "--lift-cap", "Joona: All 12 now")
+        self.assertIn("PASS  weekly cap: lifted", out, out + err)
+        self.assertIn("Joona: All 12 now", (self.state / "skips.jsonl").read_text())
+
+
 class TestGate(Base):
     def check(self, *extra):
         return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",

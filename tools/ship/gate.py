@@ -222,6 +222,48 @@ def _perm_sets(manifest: dict) -> dict[str, list[str]]:
             "web_accessible_resources.matches": war}
 
 
+# Keys that decide the install warnings Chrome shows; the warnings evidence is keyed on them.
+WARNING_KEYS = ("permissions", "optional_permissions", "host_permissions",
+                "optional_host_permissions", "content_scripts", "web_accessible_resources",
+                "externally_connectable", "chrome_url_overrides", "devtools_page")
+
+
+def warning_manifest(m: dict) -> dict:
+    """The part of a manifest that decides its install warnings (what
+    tools/fleet-test/perm_warnings.py hands to Chromium)."""
+    out = {"manifest_version": m.get("manifest_version", 3), "name": "x", "version": m.get("version", "1")}
+    for k in WARNING_KEYS:
+        if k in m:
+            out[k] = m[k]
+    return out
+
+
+def warning_digest(new: dict, previous: dict) -> str:
+    w = lambda m: {k: v for k, v in warning_manifest(m).items() if k not in ("name", "version")}
+    return sha256(json.dumps([w(new), w(previous)], sort_keys=True).encode())
+
+
+def warnings_evidence_path(state: Path, folder_rel: str) -> Path:
+    return Path(state) / "evidence" / (folder_rel.strip("/").replace("/", "__") + ".warnings.json")
+
+
+def check_warnings_evidence(state: Path, folder_rel: str, new: dict, previous: dict) -> Result:
+    """A manifest wider than the previous package key by key can still add no install
+    warning (a host already reached by a content script; alarms, contextMenus or
+    unlimitedStorage, which show none). Only a warning users have not accepted disables
+    the extension on update, and only Chromium computes warnings: passes when
+    perm_warnings.py recorded, for exactly these two manifests, that none is added."""
+    f = warnings_evidence_path(state, folder_rel)
+    if not f.is_file():
+        return False, f"no recorded warning comparison ({f.name}; run tools/fleet-test/perm_warnings.py)"
+    rec = json.loads(f.read_text())
+    if rec.get("digest") != warning_digest(new, previous):
+        return False, "the recorded warning comparison was for other manifests: run perm_warnings.py again"
+    if rec.get("added"):
+        return False, f"Chromium shows new install warnings: {rec['added']} (users would be disabled until they accept)"
+    return True, f"no new install warning per Chromium (live {rec.get('live_warnings')})"
+
+
 def check_permissions(new: dict, previous: dict | None) -> Result:
     if previous is None:
         return False, "no previous package to compare permissions against"

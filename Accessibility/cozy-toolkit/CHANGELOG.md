@@ -2,6 +2,9 @@
 
 All notable changes to Cozy: ADHD & Dyslexia Accessibility Toolkit.
 
+## [1.1.40] - 2026-12-06
+- Drops the `tabs` permission. It was redundant: Cozy's access to every site already lets it read a tab's address, and Chrome showed no extra warning for it. No change in what Cozy does.
+
 ## [1.1.39] - 2026-12-05
 - Read aloud only ever speaks with a named on-device voice: with no voice for the page's language it uses another on-device voice and says so; with no on-device voice at all it does not read and says why (the browser is never left to pick a voice, which could be an online one)
 - Read aloud picks the most natural voice the device has for the page's language (local voices only; online voices, which would send the text to a server, are never offered or chosen); waits for the voice list when it arrives late
