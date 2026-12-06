@@ -1,8 +1,8 @@
 // LoveSpark Notes — Service Worker (MV3)
-// Stateless. Handles: commands, alarms (version snapshots), tab registration, install.
+// Stateless. Handles: commands, tab registration, install.
 
 import { migrateNewtabNotes } from './shared/migrate-newtab.js';
-import { KEY_VERSIONS_PREFIX, MAX_VERSIONS, SYNC_INTERVAL_MINUTES, SYNC_DEBOUNCE_AFTER_SAVE } from './shared/constants.js';
+import { SYNC_DEBOUNCE_AFTER_SAVE } from './shared/constants.js';
 
 // ── Google Sync (lazy-loaded, Chrome-only) ────────────────────
 
@@ -114,51 +114,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   }
 });
 
-// ── Alarms — Version Snapshots ────────────────────────────────
-
-chrome.alarms.create('version-snapshot', { periodInMinutes: 2 });
-chrome.alarms.create('google-sync', { periodInMinutes: SYNC_INTERVAL_MINUTES });
-
-chrome.alarms.onAlarm.addListener(async (alarm) => {
-  if (alarm.name === 'google-sync') {
-    try {
-      const sync = await getSyncModule();
-      if (!sync) return;
-      const status = await sync.getSignInStatus();
-      if (status.signedIn) await sync.fullSync();
-    } catch (err) {
-      console.error('LoveSpark Notes: periodic sync failed', err);
-    }
-    return;
-  }
-
-  if (alarm.name !== 'version-snapshot') return;
-
-  try {
-    const result = await chrome.storage.session.get('dirtyNote');
-    const dirty = result.dirtyNote;
-    if (!dirty || !dirty.id || !dirty.content) return;
-
-    // Load existing versions
-    const key = KEY_VERSIONS_PREFIX + dirty.id;
-    const versionsResult = await chrome.storage.local.get(key);
-    const versions = versionsResult[key] || [];
-
-    // Skip if identical to last version
-    if (versions.length > 0 && versions[versions.length - 1].content === dirty.content) {
-      return;
-    }
-
-    // Append new version
-    versions.push({ content: dirty.content, ts: Date.now() });
-    if (versions.length > MAX_VERSIONS) versions.shift();
-
-    await chrome.storage.local.set({ [key]: versions });
-    await chrome.storage.session.remove('dirtyNote');
-  } catch (err) {
-    console.error('LoveSpark Notes: version snapshot failed', err);
-  }
-});
+// Version snapshots are taken by the open app page (app.js startSnapshotTimer): store
+// 1.0.49 ships with only `storage`, and alarms/contextMenus (snapshots, Google sync,
+// the right-click clipper) need dashboard justifications the API cannot set. They are
+// in git history (1.0.48) for when those are written.
 
 // ── Sync Handlers ────────────────────────────────────────────
 
@@ -259,78 +218,13 @@ async function handleSyncTombstone(noteIds) {
   }
 }
 
-// ── Context Menu Web Clipper ──────────────────────────────────
-
-function createContextMenu() {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({
-      id: 'save-to-lovespark',
-      title: 'Save to LoveSpark Notes',
-      contexts: ['selection'],
-    });
-  });
-}
-
-chrome.contextMenus.onClicked.addListener(async (info) => {
-  if (info.menuItemId !== 'save-to-lovespark') return;
-
-  const selectionText = info.selectionText || '';
-  const pageUrl = info.pageUrl || '';
-  const timestamp = new Date().toLocaleString('en', {
-    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
-
-  const content = `> ${selectionText}\n\n— Clipped from ${pageUrl}\n— ${timestamp}`;
-  const title = selectionText.slice(0, 50).trim() + (selectionText.length > 50 ? '...' : '');
-
-  // Create note using storage directly (background has no DOM)
-  const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-  const now = Date.now();
-
-  const noteEntry = {
-    id,
-    title: title || 'Web Clip',
-    category: 'idea',
-    pinned: false,
-    tags: ['clip'],
-    wordCount: content.trim().split(/\s+/).length,
-    snippet: content.replace(/\n/g, ' ').trim().slice(0, 80),
-    createdAt: now,
-    updatedAt: now,
-  };
-
-  try {
-    // Save content locally
-    const contentKey = 'note_' + id;
-    await chrome.storage.local.set({ [contentKey]: { id, content } });
-
-    // Update index
-    const result = await chrome.storage.local.get('ls_notes_index');
-    const index = result.ls_notes_index || { notes: [], version: 1 };
-    index.notes.unshift(noteEntry);
-    await chrome.storage.local.set({ ls_notes_index: index });
-  } catch (err) {
-    console.error('LoveSpark Notes: web clip failed', err);
-  }
-});
-
 // ── Install / Update ──────────────────────────────────────────
 
 chrome.runtime.onInstalled.addListener(async (details) => {
-  // Create context menu on install/update
-  createContextMenu();
-
   // Notes written by the New Tab edition (store 1.0.42) are carried into this
   // edition's index, so an update never shows an empty list.
   try { await migrateNewtabNotes(); } catch (err) { console.warn('LoveSpark Notes: New Tab notes not carried over', err); }
 
-  if (details.reason === 'install' || details.reason === 'update') {
-    // The New Tab edition had no alarms, so an update needs them created too
-    // (alarms.create replaces an alarm of the same name, so this is safe to repeat).
-    chrome.alarms.create('version-snapshot', { periodInMinutes: 2 });
-    chrome.alarms.create('google-sync', { periodInMinutes: SYNC_INTERVAL_MINUTES });
-  }
   if (details.reason === 'install') {
     // Seed welcome note (deferred to first app/popup open via notes-core.seedWelcomeNote)
     // Migration from localStorage also happens on first page load

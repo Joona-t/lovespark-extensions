@@ -1,13 +1,10 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "1.0.48",
+  "version": "1.0.49",
   "description": "__MSG_extDescription__",
   "permissions": [
-    "storage",
-    "unlimitedStorage",
-    "alarms",
-    "contextMenus"
+    "storage"
   ],
   "chrome_url_overrides": {
     "newtab": "app/app.html"

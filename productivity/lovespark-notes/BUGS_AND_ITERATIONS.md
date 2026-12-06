@@ -1,5 +1,12 @@
 # Bugs & Iterations — Notes & Checklists - LoveSpark
 
+## 2026-12-06 — v1.0.49 — Ships with only `storage`, as the live 1.0.42 does
+
+**Problem:** the store accepted the 1.0.48 upload, then refused to publish it (HTTP 400 `INVALID_ITEM_METADATA`). 1.0.48 asked for `unlimitedStorage`, `alarms` and `contextMenus`, which the live 1.0.42 never had. The dashboard's Privacy tab needs a written justification for each new permission, and the store API cannot set one (v2 has only upload, publish, cancel, rollback and deploy percentage).
+**Root cause:** features were added on main (background version snapshots, Google sync on a timer, a right-click clipper) that were never in the store build, each needing a new permission.
+**Fix:** `permissions: ["storage"]`. The open app page now takes the 2-minute version snapshots (`startSnapshotTimer` in `app/app.js`, deduplicated by `snapshotVersion`), along with the existing snapshot when the tab is hidden. The background's alarm and right-click code is removed rather than left unreachable; it is in git history (1.0.48) for when the justifications are written. Google sync was already off, since there is no `identity` permission. Nothing the live users have is lost: 1.0.42 had none of these features.
+**Verified:** `probe_notes_update.py` runs the real update from the live 1.0.42 zip. Both notes open with their text, New Tab is still Notes, and with a fake clock one edit plus 2 min 5 s saves a snapshot. With `startSnapshotTimer()` commented out it reports DEFECT. `ls-check --strict` 38/0/0. Chromium shows the same warnings as live.
+
 ## 2026-12-05 — v1.0.47 — Command palette is a real modal dialog; calendar keeps focus; strict gate
 
 **Problem:** `ls-check --strict` failed A11Y-KI004 (four low-opacity rules in `app/app.css`) and A11Y-LIVE (six elements updated by script with nothing for a screen reader). Reading the code behind them: the command palette was a plain `div` overlay (no dialog role, no name, Tab left it for the page behind, focus was not returned on close) and its result list had no roles, so arrowing through it said nothing; the calendar's month buttons were rebuilt on every click, which dropped focus to `<body>` after "Next month" and announced no month; the date-group count (`.date-group-count`, opacity 0.7) measured 2.1-3.2:1 in all four themes and its "Today" label 3.05 (Retro) / 3.87 (Beige).
