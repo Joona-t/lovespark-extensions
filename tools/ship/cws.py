@@ -22,6 +22,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import ssl
 import subprocess
 import time
 import urllib.error
@@ -37,6 +38,7 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 # covers both.
 SCOPE = "https://www.googleapis.com/auth/chromewebstore"
 KEYCHAIN_SERVICE = "lovespark-cws-sa"
+KEYCHAIN_PUBLISHER = "lovespark-cws-publisher"  # the publisher id: not secret, kept out of the public repo
 ENV_SA = "LOVESPARK_CWS_SA_JSON"
 
 # publishers.items/publish, enum PublishType. PUBLISH_TYPE_UNSPECIFIED is
@@ -99,6 +101,23 @@ class Redactor:
 
 # ---------------------------------------------------------------- credentials
 
+SYSTEM_CA_FILE = "/etc/ssl/cert.pem"
+
+
+def _tls_context() -> ssl.SSLContext:
+    """The default TLS context, plus macOS's system CA bundle when Python has none.
+
+    The python.org installer for macOS ships without CA certificates until its
+    "Install Certificates" step is run; on 2026-12-06 the first real call failed
+    with CERTIFICATE_VERIFY_FAILED for that reason. Verification is never turned off:
+    when no CA is loaded and SSL_CERT_FILE is unset, the system bundle is added."""
+    ctx = ssl.create_default_context()
+    if not ctx.get_ca_certs() and not os.environ.get("SSL_CERT_FILE") \
+            and os.path.exists(SYSTEM_CA_FILE):
+        ctx.load_verify_locations(cafile=SYSTEM_CA_FILE)
+    return ctx
+
+
 def _keychain_read(service: str) -> str | None:
     try:
         out = subprocess.run(
@@ -108,7 +127,19 @@ def _keychain_read(service: str) -> str | None:
         return None
     if out.returncode != 0:
         return None
-    return out.stdout.strip() or None
+    value = out.stdout.strip()
+    # `security ... -w` prints the value as hex when it holds a newline or other
+    # unprintable byte, and the JSON key Google downloads is multi-line
+    # (found 2026-12-06 on the first real Keychain item). Decode it back only
+    # when the result is a JSON object, so any other hex-looking value is kept.
+    if value and len(value) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in value):
+        try:
+            text = bytes.fromhex(value).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            text = ""
+        if text.lstrip().startswith("{"):
+            value = text.strip()
+    return value or None
 
 
 def load_service_account(redactor: Redactor) -> dict:
@@ -246,7 +277,7 @@ class Client:
         for attempt in range(1, self.max_tries + 1):
             req = urllib.request.Request(url, data=data, method=method, headers=headers)
             try:
-                with urllib.request.urlopen(req, timeout=300) as resp:
+                with urllib.request.urlopen(req, timeout=300, context=_tls_context()) as resp:
                     return resp.status, resp.read().decode("utf-8", "replace"), dict(resp.headers)
             except urllib.error.HTTPError as e:
                 status = e.code

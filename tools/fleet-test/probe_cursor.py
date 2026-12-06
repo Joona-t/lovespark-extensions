@@ -1,8 +1,10 @@
-"""Browser probes for the cursor pack v1.1.45 (findings/lovespark-retro-cursor.md P1-1, P1-4).
+"""Browser probes for the cursor pack v1.1.46 (findings/lovespark-retro-cursor.md P1-1, P1-4).
 
   classic-retro-pink, classic-sakura-peach, classic-starlight-purple
-        a stored Classic pack is the cursor shown on a page (v1.1.44 removed them and
-        showed cyworld-dotti-pointer instead)
+        v1.1.46 removed the three still Classic packs (Joona, 2026-12-06): a page shows
+        the Korean replacement of a stored Classic pack (RETIRED_CLASSIC below), never the
+        default (v1.1.45 still showed the Classic pack); the stored value itself is rewritten
+        on update, checked by update-1.1.41-retro-pink
   anim-off
         Animations off, animated pack, pointer moving over the page for 3 s: the
         computed cursor URL never changes and RecalcStyleCount grows no more than with
@@ -18,7 +20,7 @@
         alternating runs: at most 0.1 MB per frame, and iframes still show the cursor
   live-switch
         regression guard: pack changes, off and on reach an open page and its iframes
-        without a reload (on v1.1.44 only the retro-pink step fails, as that pack is missing)
+        without a reload
   theme-menu
         the shared lib's theme menu (lib/lovespark-theme.js) is wired in: menu button at
         top right, opens downward, ArrowDown/ArrowDown/Enter/Enter/Escape by keyboard
@@ -155,10 +157,18 @@ def run_wiggle(ext: Path | None, base: str, settings: dict | None, seconds=3.0):
     return out
 
 
-def probe_classic(base: str, ext: Path, pack: str):
-    name = f"classic-{pack}"
+# v1.1.46: the still Classic packs and the Korean pack each one moves to (packs.js RETIRED).
+RETIRED_CLASSIC = {"retro-pink": "strawberry-milk-emoji", "sakura-peach": "coquette-ribbon-emoji",
+                   "starlight-purple": "cyber-butterfly-emoji"}
+
+
+def probe_classic(base: str, ext: Path, old: str):
+    name = f"classic-{old}"
+    pack = RETIRED_CLASSIC[old]
     with browser(ext) as (ctx, _):
-        settle(ctx, {"lovesparkCursorEnabled": True, "lovesparkCursorPack": pack})
+        # The stored value is rewritten by onInstalled on a real update; that path is
+        # update-1.1.41-retro-pink. Here: what a page shows while the old value is stored.
+        settle(ctx, {"lovesparkCursorEnabled": True, "lovesparkCursorPack": old})
         page = ctx.new_page()
         page.goto(f"{base}/small.html", wait_until="load")
         page.wait_for_timeout(800)
@@ -166,9 +176,9 @@ def probe_classic(base: str, ext: Path, pack: str):
         link = page.locator("a").first.evaluate(CUR_JS)
         page.close()
     if f"cursors/{pack}/" in body and f"cursors/{pack}/" in link:
-        report(name, "OK", f"body {body}, link {link}")
+        report(name, "OK", f"stored {old}, body {body}, link {link}")
     else:
-        report(name, "DEFECT", f"stored {pack}, body shows {body}, link shows {link}")
+        report(name, "DEFECT", f"stored {old} (want the {pack} cursor), body shows {body}, link shows {link}")
 
 
 def probe_anim_off(base: str, ext: Path):
@@ -291,7 +301,7 @@ def probe_live_switch(base: str, ext: Path):
     without a reload (BUG 2026-11-01), including off and back on."""
     name = "live-switch"
     steps = [({"lovesparkCursorPack": "bubble-boba-emoji"}, "bubble-boba-emoji"),
-             ({"lovesparkCursorPack": "retro-pink"}, "retro-pink"),
+             ({"lovesparkCursorPack": "strawberry-milk-emoji"}, "strawberry-milk-emoji"),
              ({"lovesparkCursorEnabled": False}, None),
              ({"lovesparkCursorEnabled": True, "lovesparkCursorPack": "heart-locket-pointer"}, "heart-locket-pointer"),
              ({"lovesparkCursorPack": "cyworld-dotti-pointer"}, "cyworld-dotti-pointer")]
@@ -445,7 +455,7 @@ def probe_old_chrome(base: str, ext: Path, which: str):
     with tempfile.TemporaryDirectory(prefix="ls-cursor-old-") as tmp:
         build = stubbed_copy(ext, which, Path(tmp))
         with browser(build) as (ctx, _):
-            sw = settle(ctx, {"lovesparkCursorEnabled": True, "lovesparkCursorPack": "retro-pink"})
+            sw = settle(ctx, {"lovesparkCursorEnabled": True, "lovesparkCursorPack": "honey-bunny-emoji"})
             stubbed = sw.evaluate("() => typeof chrome.scripting.registerContentScripts")
             page = ctx.new_page()
             page.goto(f"{base}/heavy.html", wait_until="load")
@@ -455,10 +465,10 @@ def probe_old_chrome(base: str, ext: Path, which: str):
                 "() => [...document.querySelectorAll('iframe')].map(f => (f.contentDocument && f.contentDocument.body) ? (getComputedStyle(f.contentDocument.body).cursor.match(/(?<=chrome-extension:\\/\\/[a-p]{32}\\/)cursors\\/[^\\/]+/) || ['none'])[0] : 'none')"
             )
             page.close()
-    inframes = sum(1 for f in frames if f == "cursors/retro-pink")
+    inframes = sum(1 for f in frames if f == "cursors/honey-bunny-emoji")
     detail = (f"simulated (stub, no old Chrome run): registerContentScripts is {stubbed}; new page top frame shows {top}; "
               f"iframes with the cursor {inframes}/{len(frames)}")
-    report(name, "OK" if top == "cursors/retro-pink" else "DEFECT", detail)
+    report(name, "OK" if top == "cursors/honey-bunny-emoji" else "DEFECT", detail)
 
 
 # --- the real update path ------------------------------------------------------------
@@ -553,21 +563,23 @@ def probe_update(base: str, ext: Path, old_commit: str, old_label: str, pack: st
             new_version = new_sw.evaluate(raced("() => Promise.resolve(chrome.runtime.getManifest().version)"))
             tabs[1].wait_for_timeout(3000)  # onInstalled: defaults, registration, open tabs
             stored = new_sw.evaluate(raced("() => chrome.storage.local.get('lovesparkCursorPack').then(x => x.lovesparkCursorPack)"))
-            small = tabs[0].evaluate(UPD_JS, pack)
-            heavy = tabs[1].evaluate(UPD_JS, pack)
+            want = RETIRED_CLASSIC.get(pack, pack)
+            small = tabs[0].evaluate(UPD_JS, want)
+            heavy = tabs[1].evaluate(UPD_JS, want)
             for p in tabs:
                 p.close()
     after = {"small": small, "heavy": heavy}
     problems = []
-    if stored != pack:
-        problems.append(f"stored pack {pack} -> {stored}")
+    want = RETIRED_CLASSIC.get(pack, pack)
+    if stored != want:
+        problems.append(f"stored pack {pack} -> {stored} (want {want})")
     for k, v in after.items():
         if v["oldStyle"]:
             problems.append(f"{k}: old <style> still in {v['oldStyle'][:3]}")
         if v["svg"]:
             problems.append(f"{k}: SVG cursor left on {v['svg'][:3]}")
         if v["wrong"]:
-            problems.append(f"{k}: not the {pack} cursor: {v['wrong'][:3]}")
+            problems.append(f"{k}: not the {want} cursor: {v['wrong'][:3]}")
     detail = (f"{old_version} -> {new_version} (no tab reloaded); before: heavy old <style> in {len(before['oldStyle'])}/{before['frames']} frames, "
               f"SVG cursors {len(before['svg'])}, sample {before['sample'].get('top')}; after: stored {stored}, "
               f"heavy top {heavy['sample'].get('top')}, frame0 {heavy['sample'].get('frame0')}, old <style> {len(heavy['oldStyle'])}+{len(small['oldStyle'])}, "

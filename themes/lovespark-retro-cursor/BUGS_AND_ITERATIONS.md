@@ -277,3 +277,13 @@ pre-commit ls-check green at this commit.
 **Fix:** `cursor_lib.py` gains `OUTLINE`, `halo()`, `arrow()`, haloed `hand()/hand_grad()`, 2px `ibeam()`; generator split into `packs/<name>.py` so 9 agents could redesign in parallel (byte-identical regeneration verified before the split was used); 11-agent design workflow → 3-lens skeptic pass (23 findings) → 8-agent fix round → re-verify (16, mostly tooling) → orchestrator + 1 polish agent for the remainder (glossy-pearl I-beam contrast, honey-bunny outline weight, busy-ring weights, uniform emoji fingertip at (15.5,12)). Hotspots fixed in `content_script.js` + `popup.js`. OG shapes recentred on (16,16) with "16 16" hotspots. `.zipignore` added.
 **Not fixed (reported to shared lib):** footer buttons in `lib/lovespark-footer.css` are 15–25px tall (<32px touch target) — fix belongs in `lovespark-shared-lib`, then `scripts/sync-shared-lib.sh`. UNCERTAIN: a few companions travel up to 3px past the 32px canvas mid-animation in Chrome (clipped for a frame, harmless).
 **Files:** cursor_lib.py, gen_cursors.py, packs/*.py, render_pack.py, gen_og_cursors.py, cursors/**, content_script.js, popup.js, popup.css, .zipignore, .gitignore, CHANGELOG.md
+
+## 2026-12-06: ITER: Classic packs removed (v1.1.46)
+
+Joona, 2026-12-06: "the 3 original ones, I feel like they're kind of not needed anymore". Reverses plan decision D3 (Classic packs kept, 1.1.45).
+- `packs.js`: the three still packs are now in `RETIRED`, so `sanitize` moves a stored one to the nearest Korean pack (retro-pink to strawberry-milk-emoji, sakura-peach to coquette-ribbon-emoji, starlight-purple to cyber-butterfly-emoji). `background.js` `ensureDefaults` writes that on update, as for the Pointer packs of 1.1.44.
+- Removed: the popup's Classic group, `css/{retro-pink,sakura-peach,starlight-purple}.css`, `cursors/{retro-pink,sakura-peach,starlight-purple}/`, `classicCSS` in `gen_css.mjs`. `node gen_css.mjs` regenerates the 14 Korean sheets byte for byte (no diff).
+- Short description back to the 1.1.44 text ("14 cute Y2K Korean cursor packs ...") in all 55 locales. The name is unchanged (Joona: keep it, it is SEO optimized).
+- Probes (`tools/fleet-test/probe_cursor.py`): `classic-*` now ask for the replacement cursor; DEFECT 3 of 3 on 1.1.45, OK 3 of 3 on 1.1.46. All 16 probes OK on 1.1.46, including `update-1.1.41-retro-pink` (a real update from 1.1.41: stored pack becomes strawberry-milk-emoji, every frame of the open tabs shows it without a reload). `probes.py cursor-migration` OK.
+
+RSI: one turn -> the 1.1.45 restore was undone a day later -> none: an owner taste call, recorded as a decision.

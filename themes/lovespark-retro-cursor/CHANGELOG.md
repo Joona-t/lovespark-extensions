@@ -2,6 +2,12 @@
 
 All notable changes to LoveSpark Retro Cursor Pack.
 
+## [1.1.46] - 2026-12-06
+- The three still Classic packs (Retro Pink, Sakura Peach, Starlight Purple) are
+  removed; the 14 animated Korean packs stay. If you had a Classic pack, it moves to
+  the nearest Korean one: Retro Pink to Strawberry Milk, Sakura Peach to Coquette
+  Ribbon, Starlight Purple to Cyber Butterfly. Never to a random default.
+
 ## [1.1.45] - 2026-12-05
 - The three Classic packs (Retro Pink, Sakura Peach, Starlight Purple) are back, as
   still cursors, in their own "Classic" group. Retro Pink was the default until 1.1.41:
