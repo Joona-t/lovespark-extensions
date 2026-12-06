@@ -116,6 +116,26 @@ def main() -> int:
                 if got.strip() != text:
                     problems.append(f"'{title}' opens with {got[:40]!r}, not its text")
             page.close()
+            # page-snapshot: store 1.0.49 has no `alarms`, so the open page must take the
+            # 2-minute version snapshots (app.js startSnapshotTimer). Fake clock, one edit,
+            # 2 min 5 s forward: a version with the edit must be saved.
+            sp = ctx.new_page()
+            sp.clock.install()
+            sp.goto(f"chrome-extension://{ext_id}/app/app.html", wait_until="load")
+            sp.wait_for_timeout(1500)
+            sp.get_by_text(NOTES[0][0], exact=True).first.click()
+            sp.wait_for_timeout(400)
+            edit = NOTES[0][1] + ", and bread"
+            sp.fill("#noteContent", edit)
+            sp.clock.fast_forward("02:05")
+            sp.wait_for_timeout(800)
+            versions = sp.evaluate("""(t) => chrome.storage.local.get(null).then(s => Object.entries(s)
+                .filter(([k]) => k.startsWith('versions_')).flatMap(([, v]) => v).map(x => x.content)
+                .filter(c => c === t).length)""", edit)
+            sp.close()
+            if not versions:
+                problems.append("no version snapshot saved 2 minutes after an edit (page timer)")
+            seen.append(f"snapshots with the edit: {versions}")
             nt = ctx.new_page()
             newtab_url = ""
             try:

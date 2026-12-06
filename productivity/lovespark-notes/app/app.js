@@ -115,6 +115,8 @@ async function init() {
   const storage = await initStorage();
   isChrome = typeof chrome !== 'undefined' && !!chrome.storage;
 
+  startSnapshotTimer();
+
   // Register app tab with service worker
   if (isChrome && chrome.runtime && chrome.runtime.sendMessage) {
     try { chrome.runtime.sendMessage({ type: 'register-app-tab' }); } catch {}
@@ -652,6 +654,16 @@ function markDirty() {
       dirtyNote: { id: activeNoteId, content: dom.noteContent.value, ts: Date.now() },
     });
   } catch {}
+}
+
+// Store 1.0.49 has no `alarms` permission, so the open page takes the 2-minute
+// version snapshots: same interval, same dedupe
+// (snapshotVersion skips content identical to the last version).
+function startSnapshotTimer() {
+  if (!isChrome) return;
+  setInterval(() => {
+    if (activeNoteId && activeContent) snapshotVersion(activeNoteId, activeContent).catch(() => {});
+  }, 2 * 60 * 1000);
 }
 
 // ── UI Helpers ─────────────────────────────────────────────────
