@@ -16,8 +16,8 @@ From `docs/store-audit-2026-12/research/store-api-notes.md`, section (d). Only J
 6. Developer Dashboard, Account section: add the service account's email (one per publisher).
 7. Put the key in the Keychain, then delete the downloaded file. Never paste it into chat, never put it in the repo:
    `security add-generic-password -s lovespark-cws-sa -a cws -w "$(cat ~/Downloads/<key>.json)"`
-8. Make the publisher id known to the tool: `export LOVESPARK_CWS_PUBLISHER_ID=<id>` (or a top-level `"publisher_id"` in `tools/fleet-test/store-items.json`, or `--publisher`).
-9. First real call, read-only: `python3 tools/ship/ship.py status <item>`.
+8. Make the publisher id known to the tool. Done 2026-12-06 as the Keychain item `lovespark-cws-publisher`, which keeps it out of the public repo: `security add-generic-password -s lovespark-cws-publisher -a cws -w <id>`. Also read, in this order: `--publisher`, `LOVESPARK_CWS_PUBLISHER_ID`, a top-level `"publisher_id"` in `tools/fleet-test/store-items.json`.
+9. First real call, read-only: `python3 tools/ship/ship.py status <item>`. Done 2026-12-06: all 12 items with a store id answered. No billing account was needed, although the Cloud project's free trial had ended. On python.org's Python for macOS, which ships with no CA certificates, the tool adds the system bundle `/etc/ssl/cert.pem`; verification is never turned off.
 10. Each item needs its `store_id` in the registry; items with `store_id: null` are refused.
 
 The key is read at run time from `LOVESPARK_CWS_SA_JSON` (the JSON text itself) if set, else from the Keychain item `lovespark-cws-sa`. It is never written to disk, never on a command line (openssl gets it through an inherited pipe, `/dev/fd/N`), and every message the tool prints or records passes through a redactor that removes the key, its id, the JWT and the access token.
