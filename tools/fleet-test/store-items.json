@@ -41,17 +41,23 @@
   },
   {
    "store_name": "Anti Brainrot for YouTube — Block Shorts & Feed",
-   "store_id": null,
+   "store_id": "hjelmbgmpfmdimlkiodnembgnolojppm",
    "folder": "neurodivergent/anti-brainrot",
    "store_version": "1.0.43",
    "users": 173,
    "rating": 5,
    "status": "public",
-   "store_updated": "2026-06-28"
+   "store_updated": "2026-06-28",
+   "ship_exclude": [
+    "lib/lovespark-badge.js",
+    "lib/lovespark-lifecycle.js",
+    "lib/lovespark-popup.js",
+    "lib/lovespark-stats.js"
+   ]
   },
   {
    "store_name": "LoveSpark Retro Pink",
-   "store_id": null,
+   "store_id": "ohadfchkfldfppkhbjdfjghcfdlcaakd",
    "folder": null,
    "type": "theme",
    "store_version": "1.0.0",
@@ -136,14 +142,21 @@
    ]
   },
   {
-   "store_name": "Flappy Waifu",
-   "store_id": null,
+   "store_name": "Flappy Waifu 💖",
+   "store_id": "abbbdlagiiajgajbjeepecefmoaifabn",
    "folder": "Games/lovespark-flappy-waifu",
    "store_version": "1.0.39",
    "users": 20,
    "rating": 5,
    "status": "public",
-   "store_updated": "2026-05-05"
+   "store_updated": "2026-05-05",
+   "ship_exclude": [
+    "lib/browser-polyfill.min.js",
+    "lib/lovespark-badge.js",
+    "lib/lovespark-lifecycle.js",
+    "lib/lovespark-popup.js",
+    "lib/lovespark-stats.js"
+   ]
   },
   {
    "store_name": "LoveSpark Notes",
@@ -168,8 +181,8 @@
    ]
   },
   {
-   "store_name": "Dreamy Garden",
-   "store_id": null,
+   "store_name": "Dreamy Garden 🐛",
+   "store_id": "nllakccmbjjonaaedadkpifndagdlgga",
    "folder": "Games/dreamy-garden",
    "store_version": "1.0.0",
    "users": 17,
