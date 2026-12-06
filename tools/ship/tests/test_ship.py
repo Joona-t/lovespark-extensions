@@ -386,6 +386,32 @@ class TestTlsAndPublisher(Base):
         self.assertIn(cws.KEYCHAIN_PUBLISHER, seen)
 
 
+class TestJustified(unittest.TestCase):
+    LIVE = {"permissions": ["storage"]}
+    NEW = {"permissions": ["storage", "unlimitedStorage", "alarms", "contextMenus"]}
+
+    def test_holds_notes_1_0_48_as_submitted(self):
+        # the real refusal: publish failed with INVALID_ITEM_METADATA
+        ok, why = gate.check_justified(self.NEW, self.LIVE, {})
+        self.assertFalse(ok)
+        for p in ("unlimitedStorage", "alarms", "contextMenus"):
+            self.assertIn(p, why)
+
+    def test_passes_once_listed(self):
+        it = {"justified_permissions": ["unlimitedStorage", "alarms", "contextMenus"]}
+        self.assertTrue(gate.check_justified(self.NEW, self.LIVE, it)[0])
+
+    def test_removed_or_kept_permissions_need_nothing(self):
+        # Cozy / Dyslexia Reader 1.0.37 dropped tabs: published fine
+        self.assertTrue(gate.check_justified({"permissions": ["storage"]},
+                                             {"permissions": ["storage", "tabs"]}, {})[0])
+
+    def test_host_permissions_not_counted(self):
+        # cursor pack 1.1.46 added host_permissions <all_urls> and published fine
+        self.assertTrue(gate.check_justified({"permissions": ["storage"], "host_permissions": ["<all_urls>"]},
+                                             {"permissions": ["storage"]}, {})[0])
+
+
 class TestWarningsEvidence(unittest.TestCase):
     """A manifest wider key by key passes only when Chromium's warning comparison was
     recorded for exactly these manifests and adds nothing (2026-12-06: cursor pack
