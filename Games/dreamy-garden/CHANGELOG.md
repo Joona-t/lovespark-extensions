@@ -2,6 +2,21 @@
 
 All notable changes to Dreamy Garden are documented here.
 
+## [1.0.33] - 2026-12-06
+
+### Added
+- Dreamy Garden v2 (DESIGN-v2.md): four modes on the start screen — Journey (12 stages in 4 biomes), Zen (no game over), Classic (unchanged) and Daily Dream (one garden per day).
+- Biome mechanics: a wandering snail (Meadow), drifting lily pads (Moonlit Pond), sprouting crystals (Crystal Cave), paired portals (Starlight Clouds).
+- Combos up to x5, golden and moon mushrooms, berry trails, and three new power-ups: Magnet, Slow-mo and Bloom.
+- A garden of flowers that grows where you eat, and a butterfly transformation at length 20, 40, 60 …
+- Petals, a Garden Shop with six caterpillar skins, and a Dream Journal of 15 achievements, all saved on your device.
+- Swipe to steer; two quick turns in a row are both kept.
+- Power-ups, the combo meter, the butterfly timer and event messages show in a row under the board, so they never hide a tile.
+
+### Fixed
+- Pausing no longer drains power-up timers (every game timer now runs on play time).
+- Footer, score labels and the overlay hint meet WCAG AA contrast.
+
 ## [1.0.32] - 2026-12-05
 
 ### Fixed

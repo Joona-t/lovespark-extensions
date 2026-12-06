@@ -878,6 +878,311 @@ def probe_dreamy_stale_overlay(base=None):
     report(name, "DEFECT" if bad else "OK", f"800 ms after restarting: {st}")
 
 
+# ─── Dreamy Garden v2 (DESIGN-v2.md, 2026-12-06) ─────────────────────────────
+# Each drives the game through the keyboard where a person would, and sets up board
+# positions through the top-level `gs` state object. A build without the v2 feature
+# (v1.0.32) reports DEFECT, not a crash.
+
+V2_MISSING = "v2 feature missing"
+READY_JS = "() => typeof gs === 'object' && typeof meta === 'object' && typeof startRun === 'function'"
+
+
+def _dreamy_start_mode(page, mode: str):
+    """Start screen → select `mode` with the keyboard → Enter on the main button."""
+    page.focus(f'.mode-btn[data-mode="{mode}"]', timeout=2000)
+    page.keyboard.press("Enter")
+    page.focus("#action-btn", timeout=2000)
+    page.keyboard.press("Enter")
+    page.wait_for_timeout(120)
+
+
+def _dreamy_reload(page, clear_meta=False):
+    if clear_meta:
+        page.evaluate("() => localStorage.removeItem('dg_meta')")
+    page.reload(wait_until="load")
+    page.wait_for_function(READY_JS, timeout=5000)
+    page.bring_to_front()
+    page.wait_for_timeout(100)
+
+
+def _dreamy_v2(name: str, body):
+    """Run a v2 probe body against the dreamy build; failing to find the v2 UI or
+    state is the defect itself."""
+    ext = ext_dir("dreamy")
+    with launch(ext) as ctx:
+        ext_id = any_extension_id(ctx)
+        page = _dreamy_page(ctx, ext_id)
+        try:
+            body(page)
+        except Exception as e:  # noqa: BLE001
+            report(name, "DEFECT", f"{V2_MISSING}: {type(e).__name__}: {str(e).splitlines()[0][:160]}")
+
+
+# Puts the next mushroom right in front of the head (one evaluate, so no step runs
+# between reading the head and placing the food).
+FOOD_AHEAD_JS = """() => { const h = gs.snake[0];
+  gs.food = {x: h.x + gs.dir.x, y: h.y + gs.dir.y, mush: 0, kind: 'normal', spawnedAt: gs.clock};
+  return gs.score; }"""
+
+
+def probe_dreamy_modes(base=None):
+    """DESIGN-v2 Modes: Journey, Zen, Classic and Daily Dream are each picked on the
+    start screen by keyboard and start a run of that mode."""
+    name = "dreamy-garden v2: each of the 4 modes starts from the start screen"
+
+    def body(page):
+        got = {}
+        for mode in ["journey", "zen", "classic", "daily"]:
+            page.evaluate("() => { if (gs.phase !== 'idle') { gs.phase = 'idle'; showScreen('start'); } }")
+            page.wait_for_timeout(50)
+            _dreamy_start_mode(page, mode)
+            got[mode] = page.evaluate("() => gs.phase + ':' + gs.mode + ':biome ' + gs.level.biome")
+        ok = all(v.startswith(f"playing:{m}:") for m, v in got.items())
+        report(name, "OK" if ok else "DEFECT", f"phase:mode:biome per mode: {got}")
+    _dreamy_v2(name, body)
+
+
+ZEN_LOOP_JS = """() => {
+  const pts = [[10,10],[11,10],[12,10],[12,11],[11,11],[10,11],[9,11],[8,11]];
+  gs.snake = pts.map(([x,y]) => ({x, y, px: x, py: y}));
+  gs.dir = {x:0, y:1}; gs.nextDir = {x:0, y:1}; gs.dirQueue = [];
+  gs.food = {x:0, y:0, mush:0, kind:'normal', spawnedAt: gs.clock}; gs.powerup = null; gs.activePowers = [];
+  gs.moon = null; gs.berries = null; gs.morph = null;
+  gs.lastTick = gs.clock;   // the bite happens on the next step
+}"""
+
+
+def probe_dreamy_zen_trim(base=None):
+    """DESIGN-v2 Zen: biting yourself trims the tail behind the bite instead of ending
+    the run. The head (10,10) heading down bites segment 5 at (10,11): Zen must keep
+    playing with 5 segments; the same board in Classic must end the run (control)."""
+    name = "dreamy-garden v2: a Zen self-bite trims the tail instead of dying"
+
+    def body(page):
+        _dreamy_start_mode(page, "zen")
+        page.evaluate(ZEN_LOOP_JS)
+        page.wait_for_timeout(260)
+        zen = page.evaluate("() => ({phase: gs.phase, len: gs.snake.length})")
+        page.evaluate("() => { gs.phase = 'idle'; showScreen('start'); }")
+        _dreamy_start_mode(page, "classic")
+        page.evaluate(ZEN_LOOP_JS)
+        page.wait_for_timeout(260)
+        classic = page.evaluate("() => gs.phase")
+        ok = zen["phase"] == "playing" and zen["len"] == 5 and classic == "dead"
+        report(name, "OK" if ok else "DEFECT", f"Zen after the bite: {zen}; Classic control: {classic}")
+    _dreamy_v2(name, body)
+
+
+def probe_dreamy_journey_clear(base=None):
+    """DESIGN-v2 Journey: eating the stage's goal clears it, the stage-clear screen's
+    main button starts the next stage, and the unlocked stage survives a reload."""
+    name = "dreamy-garden v2: a Journey stage clear advances and is saved across a reload"
+
+    def body(page):
+        _dreamy_reload(page, clear_meta=True)
+        _dreamy_start_mode(page, "journey")
+        page.evaluate("() => { gs.eaten = gs.goal - 1; }")
+        page.evaluate(FOOD_AHEAD_JS)
+        page.wait_for_function("() => gs.phase === 'clear'", timeout=2000)
+        page.wait_for_function("() => gs.screen === 'clear'", timeout=3000)
+        title = page.evaluate("() => document.getElementById('overlay-title').textContent")
+        focused = page.evaluate("() => document.activeElement && document.activeElement.id")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(150)
+        after = page.evaluate("() => ({phase: gs.phase, stage: gs.stage})")
+        _dreamy_reload(page)
+        saved = page.evaluate("() => ({unlocked: meta.unlocked, stored: JSON.parse(localStorage.getItem('dg_meta')).unlocked})")
+        page.focus("#stage-btn")
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(60)
+        open2 = page.evaluate("() => { const b = document.querySelector('#stage-grid [data-stage=\"1\"]'); return !!b && !b.disabled; }")
+        locked3 = page.evaluate("() => document.querySelector('#stage-grid [data-stage=\"2\"]').disabled")
+        ok = (after == {"phase": "playing", "stage": 1} and saved == {"unlocked": 1, "stored": 1}
+              and open2 and locked3 and focused == "action-btn")
+        report(name, "OK" if ok else "DEFECT",
+               f"clear screen '{title}' (focus {focused}); after Enter {after}; after reload {saved}; 1-2 open {open2}, 1-3 locked {locked3}")
+    _dreamy_v2(name, body)
+
+
+def probe_dreamy_combo(base=None):
+    """DESIGN-v2 combos: a second mushroom within 4 s raises the combo to 2 and doubles
+    its points (10 then 20 = 30)."""
+    name = "dreamy-garden v2: the combo multiplier rises on quick eats"
+
+    def body(page):
+        _dreamy_start_mode(page, "zen")
+        page.evaluate(FOOD_AHEAD_JS)
+        page.wait_for_function("() => gs.score > 0", timeout=2000)
+        first = page.evaluate("() => ({score: gs.score, combo: gs.combo})")
+        page.evaluate(FOOD_AHEAD_JS)
+        page.wait_for_function("() => gs.score > 10", timeout=2000)
+        second = page.evaluate("() => ({score: gs.score, combo: gs.combo, mult: comboMultiplier()})")
+        ok = first == {"score": 10, "combo": 1} and second == {"score": 30, "combo": 2, "mult": 2}
+        report(name, "OK" if ok else "DEFECT", f"after the 1st eat {first}; after the 2nd {second}")
+    _dreamy_v2(name, body)
+
+
+def probe_dreamy_butterfly(base=None):
+    """DESIGN-v2 Metamorphosis: reaching length 20 makes a cocoon, then a butterfly.
+    Length is set to 19, then one mushroom is eaten."""
+    name = "dreamy-garden v2: the butterfly triggers at length 20"
+
+    def body(page):
+        _dreamy_start_mode(page, "zen")
+        page.evaluate("""() => { const t = gs.snake[gs.snake.length - 1];
+            while (gs.snake.length < 19) gs.snake.push({x: t.x, y: t.y, px: t.x, py: t.y}); }""")
+        before = page.evaluate("() => ({len: gs.snake.length, morph: gs.morph})")
+        page.evaluate(FOOD_AHEAD_JS)
+        page.wait_for_function("() => gs.snake.length >= 20", timeout=2000)
+        cocoon = page.evaluate("() => gs.morph && gs.morph.stage")
+        page.wait_for_function("() => gs.morph && gs.morph.stage === 'fly'", timeout=2500)
+        fly = page.evaluate("() => ({stage: gs.morph.stage, butterflies: gs.butterflies, journal: !!meta.achievements.butterfly})")
+        ok = before["morph"] is None and cocoon == "cocoon" and fly == {"stage": "fly", "butterflies": 1, "journal": True}
+        report(name, "OK" if ok else "DEFECT", f"before {before}; at length 20: {cocoon}; then {fly}")
+    _dreamy_v2(name, body)
+
+
+def probe_dreamy_meta_persist(base=None):
+    """DESIGN-v2 Between runs: petals earned in a run (floor(score/10) + flowers) and a
+    skin bought in the Garden Shop (keyboard only) are still there after a reload."""
+    name = "dreamy-garden v2: petals and the bought skin persist across a reload"
+
+    def body(page):
+        _dreamy_reload(page, clear_meta=True)
+        _dreamy_start_mode(page, "zen")
+        page.evaluate("() => { gs.score = 2000; }")
+        page.keyboard.press("p")
+        page.wait_for_timeout(80)
+        page.focus("#secondary-btn")          # "End run" on the pause screen
+        page.keyboard.press("Enter")
+        page.wait_for_timeout(80)
+        earned = page.evaluate("() => ({petals: meta.petals, phase: gs.phase, flowers: gs.flowersGrown})")
+        page.focus("#shop-btn")
+        page.keyboard.press("Enter")
+        page.focus('#shop-list [data-skin="strawberry"]')
+        page.keyboard.press("Enter")
+        page.keyboard.press("Escape")
+        _dreamy_reload(page)
+        after = page.evaluate("() => ({petals: meta.petals, skin: meta.skin, owned: meta.owned})")
+        want = earned["petals"] - 150
+        ok = (earned["petals"] == 200 + earned["flowers"] and earned["phase"] == "idle"
+              and after["skin"] == "strawberry" and after["petals"] == want and "strawberry" in after["owned"])
+        report(name, "OK" if ok else "DEFECT", f"after the run {earned}; after buying and a reload {after} (want {want} petals)")
+    _dreamy_v2(name, body)
+
+
+def probe_dreamy_panels(base=None):
+    """DESIGN-v2 Rules held: the Garden Shop, Dream Journal and stage select open with
+    the keyboard, take focus, keep Tab inside, close on Escape and give focus back."""
+    name = "dreamy-garden v2: shop, journal and stage panels open/close by keyboard, focus returned"
+
+    def body(page):
+        rows = []
+        for btn, panel in [("shop-btn", "shop-panel"), ("journal-btn", "journal-panel"), ("stage-btn", "stage-panel")]:
+            page.focus(f"#{btn}")
+            page.keyboard.press("Enter")
+            page.wait_for_timeout(60)
+            opened = page.evaluate(f"() => ({{shown: !document.getElementById('{panel}').hidden, focusInside: document.getElementById('{panel}').contains(document.activeElement)}})")
+            for _ in range(8):
+                page.keyboard.press("Tab")
+            trapped = page.evaluate(f"() => document.getElementById('{panel}').contains(document.activeElement)")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(60)
+            closed = page.evaluate(f"() => ({{hidden: document.getElementById('{panel}').hidden, focus: document.activeElement && document.activeElement.id, phase: gs.phase}})")
+            good = opened["shown"] and opened["focusInside"] and trapped and closed["hidden"] and closed["focus"] == btn and closed["phase"] == "idle"
+            rows.append((btn, good, {**opened, "trapped": trapped, **closed}))
+        ok = all(r[1] for r in rows)
+        report(name, "OK" if ok else "DEFECT", "; ".join(f"{b}: {d}" for b, _, d in rows))
+    _dreamy_v2(name, body)
+
+
+# Records what the canvas draws: roundRect boxes (HUD pills are rounded boxes at
+# least 40 px wide and 10-40 px tall; mushroom stems are ~6 px, the board is 500 px)
+# and fillText strings. Installed before any page script.
+CANVAS_SPY_JS = r"""
+(() => {
+  const log = window.__lsCanvas = {rects: [], texts: []};
+  const P = CanvasRenderingContext2D.prototype;
+  const rr = P.roundRect, ft = P.fillText;
+  P.roundRect = function (x, y, w, h, ...r) { if (window.__lsSpy) log.rects.push([x, y, w, h]); return rr.call(this, x, y, w, h, ...r); };
+  P.fillText = function (t, ...a) { if (window.__lsSpy) log.texts.push(String(t)); return ft.call(this, t, ...a); };
+})();
+"""
+
+# Puts every HUD element on: all six power-ups, a combo, the butterfly and a banner,
+# draws a few frames with the spy on, and lists the gameplay cells of the board.
+HUD_SCENE_JS = r"""async ({mode, stage, date}) => {
+  if (date) window.todayKey = () => date;
+  meta.unlocked = 11;
+  startRun(mode, stage);
+  await new Promise(r => setTimeout(r, 120));
+  gs.activePowers = [0,1,2,3,4,5].map(t => ({type: t, expiresAt: gs.clock + 60000}));
+  gs.combo = 4; gs.lastEatAt = gs.clock;
+  gs.morph = {stage: 'fly', until: gs.clock + 60000};
+  showBanner('🌟 Banner test');
+  gs.powerup = {x: 0, y: 0, type: 0, spawnedAt: gs.clock};
+  window.__lsCanvas.rects = []; window.__lsCanvas.texts = [];
+  window.__lsSpy = true;
+  await new Promise(r => setTimeout(r, 150));
+  window.__lsSpy = false;
+  const cells = [];
+  for (const b of gs.level.blocks) cells.push(['block', b.x, b.y]);
+  for (const p of gs.level.portals) { cells.push(['portal', p.a.x, p.a.y]); cells.push(['portal', p.b.x, p.b.y]); }
+  for (const y of gs.level.waterRows) for (let x = 0; x < 20; x++) cells.push(['lily path', x, y]);
+  if (gs.snail) cells.push(['snail', gs.snail.x, gs.snail.y]);
+  for (const c of gs.crystals) cells.push(['crystal', c.x, c.y]);
+  cells.push(['food', gs.food.x, gs.food.y]);
+  cells.push(['power-up', gs.powerup ? gs.powerup.x : -1, gs.powerup ? gs.powerup.y : -1]);
+  const cv = document.getElementById('gameCanvas').getBoundingClientRect();
+  const hud = [...document.querySelectorAll('.run-hud .hud-chip, .run-event')]
+    .filter(e => !e.hidden && e.getBoundingClientRect().height > 0)
+    .map(e => { const r = e.getBoundingClientRect(); return {id: e.id || e.className, over: r.left < cv.right && r.right > cv.left && r.top < cv.bottom && r.bottom > cv.top}; });
+  const result = {rects: window.__lsCanvas.rects, texts: [...new Set(window.__lsCanvas.texts)], cells, hud, phase: gs.phase};
+  gs.phase = 'idle'; showScreen('start');
+  return result;
+}"""
+
+HUD_WORDS = ("Combo", "Butterfly", "Cocoon", "SPEED", "GHOST", "WRAP", "MAGNET", "SLOW-MO", "BLOOM", "Banner test")
+
+
+def probe_dreamy_hud_clear(base=None):
+    """Coordinator review of 85474a4: the combo, power-up and butterfly pills (and the
+    banner) were drawn on the board, over cells that block (clouds on 4-2), so a player
+    could die on a tile they could not see. For all 12 Journey stages and 3 Daily
+    seeds, with every HUD element switched on: the canvas must draw no HUD pill and no
+    HUD text, and the HUD shown in the page must lie outside the canvas. A pill found
+    on the canvas is reported with the gameplay cells it covers."""
+    name = "dreamy-garden v2: no HUD pill covers the board (12 stages, 3 daily seeds)"
+    ext = ext_dir("dreamy")
+    with launch(ext) as ctx:
+        ext_id = any_extension_id(ctx)
+        page = ctx.new_page()
+        page.add_init_script(CANVAS_SPY_JS)
+        page.goto(f"chrome-extension://{ext_id}/newtab.html", wait_until="load")
+        page.wait_for_function(READY_JS, timeout=5000)
+        page.bring_to_front()
+        scenes = [("journey", i, None) for i in range(12)] + [("daily", 0, d) for d in ("2026-12-06", "2026-12-07", "2027-01-15")]
+        bad, worst = [], None
+        for mode, stage, date in scenes:
+            r = page.evaluate(HUD_SCENE_JS, {"mode": mode, "stage": stage, "date": date})
+            pills = sorted({tuple(round(v) for v in q) for q in r["rects"] if q[2] >= 40 and 10 <= q[3] <= 40})
+            words = [t for t in r["texts"] if any(w in t for w in HUD_WORDS)]
+            covered = sorted({f"{k}({x},{y})" for p in pills for k, x, y in r["cells"]
+                              if x * 25 < p[0] + p[2] and x * 25 + 25 > p[0] and y * 25 < p[1] + p[3] and y * 25 + 25 > p[1]})
+            over = [h["id"] for h in r["hud"] if h["over"]]
+            tag = f"{mode} {stage + 1 if mode == 'journey' else date}"
+            # the fixed build must still show the HUD (power-ups, combo, butterfly), in the page
+            if pills or words or over or len(r["hud"]) < 3:
+                bad.append(tag)
+                if worst is None or len(covered) > len(worst[1]):
+                    worst = (tag, covered, len(pills), words[:3], over)
+        if bad:
+            t, cov, n, w, o = worst
+            report(name, "DEFECT", f"{len(bad)}/{len(scenes)} boards draw HUD on the canvas; worst {t}: {n} pills, text {w}, page HUD over canvas {o}, covering {len(cov)} gameplay cells e.g. {cov[:6]}")
+        else:
+            report(name, "OK", f"{len(scenes)}/{len(scenes)} boards: 0 HUD pills and 0 HUD texts drawn on the canvas; the page HUD lies outside the canvas")
+
+
 PROBES = {
     "porn-hosts": probe_porn_hosts_only,
     "porn-delete": probe_porn_delete_all,
@@ -899,6 +1204,14 @@ PROBES = {
     "dreamy-hidden": probe_dreamy_hidden_loop,
     "dreamy-motion": probe_dreamy_reduced_motion,
     "dreamy-overlay": probe_dreamy_stale_overlay,
+    "dreamy-modes": probe_dreamy_modes,
+    "dreamy-zen-trim": probe_dreamy_zen_trim,
+    "dreamy-journey-clear": probe_dreamy_journey_clear,
+    "dreamy-combo": probe_dreamy_combo,
+    "dreamy-butterfly": probe_dreamy_butterfly,
+    "dreamy-meta": probe_dreamy_meta_persist,
+    "dreamy-panels": probe_dreamy_panels,
+    "dreamy-hud": probe_dreamy_hud_clear,
     "cooked-mascot": probe_cooked_mascot_case,
     "cooked-badge": probe_cooked_badge_restart,
     "cooked-day": probe_cooked_local_day,
@@ -915,6 +1228,8 @@ def main():
         k, v = u.split("=", 1)
         OVERRIDE[k] = Path(v).resolve()
     names = a.names or list(PROBES)
+    # A bare extension key (porn, flappy, dreamy, cooked) runs all of its probes.
+    names = [k for n in names for k in ([n] if n in PROBES else [p for p in PROBES if p.startswith(n + "-")] or [n])]
     for n in names:
         try:
             PROBES[n]()
