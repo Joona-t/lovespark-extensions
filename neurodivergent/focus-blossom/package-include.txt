@@ -1,0 +1,4 @@
+# Computed at run time: background.js and popup.js open getURL(`blocked.html?domain=...`).
+# blocked.html is the only file those paths load; it is already reached through
+# web_accessible_resources, listed here so the builder has it settled.
+blocked.html

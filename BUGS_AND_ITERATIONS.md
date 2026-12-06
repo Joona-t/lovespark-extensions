@@ -225,3 +225,21 @@ RSI: 45 strict failures held every store folder -> top loss was a check claiming
 RSI: one round trip lost on the first real run -> a test double stood in for an OS command whose output format nobody checked -> the test now feeds the real hex shape.
 
 **Later the same day: the first real store calls.** With the publisher id, `ship.py status` failed with `CERTIFICATE_VERIFY_FAILED`: the python.org Python 3.14 on this Mac has no CA certificates loaded. It passed with `SSL_CERT_FILE=/etc/ssl/cert.pem`. Fixed in the tool, not on the machine: `cws._tls_context()` adds the system bundle when Python has no CA loaded and `SSL_CERT_FILE` is unset; verification stays on. The publisher id is kept in the Keychain item `lovespark-cws-publisher` (not secret, but kept out of the public repo), read after the flag, the environment variable and the registry. Tests `TestTlsAndPublisher` (3); ship tests 98 of 98. The real `status` call with no environment variables returned all 12 items with a store id: every one PUBLISHED, none taken down or warned. YouTube Sponsor Skip shows 2.0.36 published and a submission of 2.0.36 REJECTED. No billing account was needed.
+
+## 2026-12-06: ITER-006: First store round prepared; the permission check judged keys, not warnings
+
+**Joona's words:** "just push everything. Then just submit", and later, answering two questions: download the live packages "Yes", weekly cap "All 12 now". Cursor pack: keep the name, remove the three Classic packs (1.1.46, its own log).
+
+**Live packages.** All 12 items with a store id were downloaded from Google's update server (`clients2.google.com`, crx3, about 12 MB) and converted to zips in `tools/ship/state/packages/` (git-ignored). Their versions match `fetchStatus`.
+
+**The permission check was too strict, in the wrong way.** It held 5 of 12 because a manifest key was wider than the live one, although only a new install *warning* disables an extension for existing users (Chrome docs, permission-warnings page). New `tools/fleet-test/perm_warnings.py` asks Chromium (`chrome.management.getPermissionWarningsByManifest`) for the warnings of both manifests. The gate now passes a key-wise widening only when that comparison was recorded for exactly those manifests with nothing added (`gate.check_warnings_evidence`, 6 tests). Calibrated on a real defect: main's Dyslexia Reader 1.0.36 (`tabs` added by an automated pass) shows ADDED "Read your browsing history", so it would have been disabled for its users. Fixed in 1.0.37. Cozy's `tabs` was covered by its `<all_urls>` (Chrome docs: the tabs warning "won't show if the extension also requests <all_urls>") and was removed as redundant (1.1.40). All 12 now: same warnings as live.
+
+**Notes held.** The live Notes 1.0.42 is a New Tab page app that stores its list under `note_index`. The repo's Notes is a popup app reading `ls_notes_index`, and it migrates only an older localStorage format. An update would show existing users an empty list and take their New Tab page away. Not submitted. It needs a migration from `note_index`, with a probe that fails on 1.0.47.
+
+**Settings carried over.** The other 11 were compared by storage keys, live against main. The only keys the live versions use and main no longer does: an old `darkMode` preference (falls back to the default theme) and the cookie blocker's per-site tally (dropped on purpose in 1.0.40).
+
+**Package files settled** in the registry (`ship_exclude` / `ship_include`): unused shared-library scripts, build scripts, prototype pages, unused font and footer copies left out; Cozy's guide pages and the Dyslexia Reader's font licence kept. Focus Blossom gets a `package-include.txt` for its computed `blocked.html` path.
+
+**`--lift-cap`** added (recorded in `state/skips.jsonl`). Ship tests 105 of 105.
+
+RSI: one false hold class (key-wise permissions) -> the gate had no way to ask Chrome -> perm_warnings.py plus recorded evidence; it caught a real disabling update on its first run.
