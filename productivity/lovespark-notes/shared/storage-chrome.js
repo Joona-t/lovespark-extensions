@@ -6,6 +6,7 @@ import {
   KEY_INDEX, KEY_PREFS, KEY_CONTENT_PREFIX, KEY_VERSIONS_PREFIX,
   KEY_LEGACY, MAX_VERSIONS, STORAGE_VERSION, DEFAULT_PREFS,
 } from './constants.js';
+import { migrateNewtabNotes } from './migrate-newtab.js';
 
 /** Helper: promisify chrome.storage calls */
 function syncGet(keys) {
@@ -90,6 +91,8 @@ export const StorageChrome = {
   // ── Index (synced across devices) ───────────────────────────
 
   async loadIndex() {
+    // Notes from the New Tab edition (store 1.0.42) join the index before it is read.
+    try { await migrateNewtabNotes(); } catch (err) { console.warn('LoveSpark Notes: New Tab notes not carried over', err); }
     try {
       const result = await syncGet(KEY_INDEX);
       return result[KEY_INDEX] || { notes: [], version: STORAGE_VERSION };
@@ -122,6 +125,7 @@ export const StorageChrome = {
       const key = KEY_CONTENT_PREFIX + id;
       const result = await localGet(key);
       if (!result[key]) return '';
+      if (typeof result[key] === 'string') return result[key]; // New Tab edition's plain text
       return result[key].content || '';
     } catch {
       return '';

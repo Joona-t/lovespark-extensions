@@ -1,6 +1,7 @@
 // LoveSpark Notes — Service Worker (MV3)
 // Stateless. Handles: commands, alarms (version snapshots), tab registration, install.
 
+import { migrateNewtabNotes } from './shared/migrate-newtab.js';
 import { KEY_VERSIONS_PREFIX, MAX_VERSIONS, SYNC_INTERVAL_MINUTES, SYNC_DEBOUNCE_AFTER_SAVE } from './shared/constants.js';
 
 // ── Google Sync (lazy-loaded, Chrome-only) ────────────────────
@@ -320,11 +321,17 @@ chrome.runtime.onInstalled.addListener(async (details) => {
   // Create context menu on install/update
   createContextMenu();
 
-  if (details.reason === 'install') {
-    // Create initial alarms
+  // Notes written by the New Tab edition (store 1.0.42) are carried into this
+  // edition's index, so an update never shows an empty list.
+  try { await migrateNewtabNotes(); } catch (err) { console.warn('LoveSpark Notes: New Tab notes not carried over', err); }
+
+  if (details.reason === 'install' || details.reason === 'update') {
+    // The New Tab edition had no alarms, so an update needs them created too
+    // (alarms.create replaces an alarm of the same name, so this is safe to repeat).
     chrome.alarms.create('version-snapshot', { periodInMinutes: 2 });
     chrome.alarms.create('google-sync', { periodInMinutes: SYNC_INTERVAL_MINUTES });
-
+  }
+  if (details.reason === 'install') {
     // Seed welcome note (deferred to first app/popup open via notes-core.seedWelcomeNote)
     // Migration from localStorage also happens on first page load
   }
