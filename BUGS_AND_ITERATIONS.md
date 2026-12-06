@@ -211,3 +211,15 @@ height regression holds a release instead of waiting for a sweep to be read.
 **Run record.** Two Opus agents: set A 282,259 tokens (134 tool calls), set B 276,115 tokens (128 tool calls); the session's own tokens are not known. Every agent result was re-run by me: strict check, contrast before/after, sweep, 82 probes (0 DEFECT, 0 SKIP), agent B's switch probe (14 DEFECT on main, 22 OK) and Notes probe (crashes on main, 14 OK), screenshots looked at in solid and gradient themes.
 
 RSI: 45 strict failures held every store folder -> top loss was a check claiming what it could not see (chrome://extensions errors, registration as liveness, opacity) -> fixed by checks that ask the running code and paint what the browser paints; next automation: run `shared_scope.cjs` in the commit hook, not only the sweep.
+
+## 2026-12-06: ITER-005: Store key set up; the ship tool could not read it from the Keychain
+
+**Result.** Joona created the service account in Google Cloud and added it to the developer dashboard. Claude put the key in the Keychain item `lovespark-cws-sa` at his request and deleted the downloaded file once the stored copy read back byte for byte. `tools/ship/cws.py` now loads it.
+
+**Bug.** `_keychain_read` returned what `security find-generic-password -w` printed. That command prints the value as hex when it holds a newline, and the JSON key Google downloads is multi-line. So the documented setup command stored a key that the tool's own reader turned into "service-account key is not valid JSON". It was never caught because every test mocks `_keychain_read` (the tests must never read the Keychain), so the real command's output format was never exercised.
+
+**Fix.** The reader decodes an all-hex value back to text when the result is a JSON object, and leaves any other value alone. Three tests (`TestKeychainHex`); the multi-line case failed before the fix. Ship tests 95 of 95. The real Keychain item loads through `load_service_account` (type and service-account email checked; the key was never printed).
+
+**Still open.** Publisher id not recorded. No call has been made to the store yet. Store ids: 12 of 21 items have them.
+
+RSI: one round trip lost on the first real run -> a test double stood in for an OS command whose output format nobody checked -> the test now feeds the real hex shape.

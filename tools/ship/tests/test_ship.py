@@ -334,6 +334,28 @@ class TestAuth(Base):
 
 # ======================================================================= gate
 
+class TestKeychainHex(unittest.TestCase):
+    """`security find-generic-password -w` prints the value as hex when it holds a
+    newline, and the JSON key Google downloads is multi-line. Found 2026-12-06 on
+    the first real Keychain item: the reader returned hex, so the key was "not valid JSON"."""
+
+    def _run(self, stdout):
+        done = subprocess.CompletedProcess(args=[], returncode=0, stdout=stdout, stderr="")
+        with mock.patch.object(cws.subprocess, "run", return_value=done):
+            return cws._keychain_read("lovespark-cws-sa")
+
+    def test_multiline_value_comes_back_decoded(self):
+        key = '{\n  "type": "service_account",\n  "client_email": "x@y"\n}\n'
+        self.assertEqual(json.loads(self._run(key.encode().hex() + "\n"))["type"], "service_account")
+
+    def test_one_line_value_unchanged(self):
+        key = '{"type": "service_account"}'
+        self.assertEqual(self._run(key + "\n"), key)
+
+    def test_hex_that_is_not_json_left_alone(self):
+        self.assertEqual(self._run("deadbeef\n"), "deadbeef")
+
+
 class TestGate(Base):
     def check(self, *extra):
         return self.run_cli("check", str(self.tmp / "ext/small"), "--previous",

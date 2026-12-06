@@ -108,7 +108,19 @@ def _keychain_read(service: str) -> str | None:
         return None
     if out.returncode != 0:
         return None
-    return out.stdout.strip() or None
+    value = out.stdout.strip()
+    # `security ... -w` prints the value as hex when it holds a newline or other
+    # unprintable byte, and the JSON key Google downloads is multi-line
+    # (found 2026-12-06 on the first real Keychain item). Decode it back only
+    # when the result is a JSON object, so any other hex-looking value is kept.
+    if value and len(value) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in value):
+        try:
+            text = bytes.fromhex(value).decode("utf-8")
+        except (ValueError, UnicodeDecodeError):
+            text = ""
+        if text.lstrip().startswith("{"):
+            value = text.strip()
+    return value or None
 
 
 def load_service_account(redactor: Redactor) -> dict:
