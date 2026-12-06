@@ -2,6 +2,9 @@
 
 All notable changes to Neurodivergent Reader by LoveSpark.
 
+## [1.0.37] - 2026-12-06
+- Drops the `tabs` permission, added by an automated pass after 1.0.8. It would have made Chrome show a new "Read your browsing history" warning and turn the extension off for everyone until they accepted it. It was not needed: the popup gets the page address from `activeTab`, and the badge only uses tab ids.
+
 ## [1.0.36] - 2026-12-05
 
 Brings the never-uploaded 1.0.35 package of 2026-10-02 into the repo (1.0.35 was built
