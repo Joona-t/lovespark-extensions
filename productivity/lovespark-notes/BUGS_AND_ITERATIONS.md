@@ -51,3 +51,11 @@
 **Docs:** README made true to the code: Alt+Shift+N, `contextMenus` listed, DM Mono is not bundled (it never loaded: the CSP blocked it), `index.html` is not shipped.
 **Version:** repo 1.0.42, package 1.0.43 -> 1.0.44.
 **Verified:** `tools/fleet-test/probe_oct_b.py notes-fonts notes-signin`: DEFECT on the unmodified code, OK after. Sweep: see the 2026-12-05 audit report.
+
+## 2026-12-06: 1.0.48: an update from the store's New Tab edition kept no notes
+
+**Found** before release, by comparing the live package (downloaded from Google's update server) with the repo. The store's Notes 1.0.42 is a different codebase: a New Tab page app with its list in `note_index` and each note's text as a plain string in `note_<id>`. This edition reads `ls_notes_index`, expects `note_<id>` to be `{id, content}`, and migrated only an older localStorage format. So an update would have shown every user an empty list and taken their New Tab page away.
+
+**Fix.** `shared/migrate-newtab.js` carries the old notes into `ls_notes_index` and rewrites their text as `{id, content}`. It runs in `onInstalled` and before `StorageChrome.loadIndex` reads the list; it is safe to repeat, and `note_index` is never deleted. `loadContent` also accepts a plain string. `chrome_url_overrides.newtab` is back, pointing at `app/app.html`. Alarms are now created on update as well as on install.
+
+**Proof.** New probe `tools/fleet-test/probe_notes_update.py newtab-update`, the real update path: the live 1.0.42 is unpacked, two notes are typed into its own New Tab page, this build's files are swapped in, and the extension is reloaded as chrome://extensions does. DEFECT on 1.0.47 (neither note listed, New Tab gone); OK on 1.0.48 (both listed, each opens with its text, New Tab is Notes).
