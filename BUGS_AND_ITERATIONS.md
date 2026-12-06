@@ -269,3 +269,9 @@ RSI: one wasted publish (draft uploaded, refused) -> the gate modelled Chrome's 
 **Held:** Dreamy Garden 1.0.32 adds `storage` (used by the shared lib's theme, stats and badge code), which needs a dashboard justification; it will ship with v2.
 
 **Review results for the first round (fetchStatus 2026-12-06 evening):** 9 approved and live (cursor pack 1.1.46, Cookie Banner Blocker 1.0.41, Pomodoro 1.1.49, Cozy 1.1.40, Reddit 1.0.32, Dyslexia Reader 1.0.37, Focus Blossom 1.0.52, Link Cleaner 1.0.10, Sponsor Skip 2.0.40). Pink Ad Blocker 1.1.3 and Notes 1.0.49 are pending. **Aaron 1.0.28 was REJECTED.** The API gives no reason, and none was found in the linked Gmail; the old 1.0.0 stays live.
+
+## 2026-12-06: ITER-009: Dreamy Garden v2 built (PR 26); release ready except one dashboard justification
+
+Joona: "make it a lot more complex". The design (`Games/dreamy-garden/DESIGN-v2.md`) was written by the session model and built by an Opus agent in its own worktree (~316k + ~351k tokens, 2 passes). Verified independently in this session on the merged commits: 12 dreamy probes OK (the 8 new ones DEFECT on 1.0.32), `ls-check --strict` 38/0/0, and the screenshots looked at by eye. The review found a real defect: HUD pills drawn on the board hid blocking cloud and hedge tiles. Fix: the HUD moved under the board. The probe `dreamy-hud` covers 12 stages and 3 Daily seeds; it reports DEFECT on 85474a4 and OK on b30ccb7.
+
+Release gate for 1.0.33: probe_games 12 OK recorded; Chromium shows no new install warning (SAME); `icons/icon.svg` excluded. One hold remains: the `storage` justification on the dashboard, used by the shared lib's theme, stats, badge and lifecycle code; dropping it would mean forking the shared lib. Once Joona saves it: add `"justified_permissions": ["storage"]` to the item and run `release --yes-publish`.
