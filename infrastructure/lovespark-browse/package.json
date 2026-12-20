@@ -2,7 +2,7 @@
   "name": "lovespark-browse",
   "version": "0.1.0",
   "description": "Persistent Chromium daemon for LoveSpark real-DOM QA, a11y verification, and extension testing",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "private": true,
   "type": "module",
   "scripts": {
