@@ -2,8 +2,13 @@
 
 (function() {
   let blockedCount = 0;
+  let enabled = false;
+  let observer = null;
+  const pendingMedia = new Set();
+  let flushTimer = null;
+  const FLUSH_DEBOUNCE_MS = 150;
 
-  function isEnabled() {
+  function loadEnabled() {
     return new Promise((resolve) => {
       chrome.storage.local.get(['isEnabled'], (data) => {
         resolve(data.isEnabled !== false);
@@ -27,55 +32,94 @@
       blocked = true;
     }
 
-    // Mute as fallback safety
-    if (!el.muted && el.hasAttribute('autoplay') === false) {
-      // Only mute elements we caught autoplaying
-    }
-
     return blocked;
   }
 
-  function scanAndBlock() {
-    const mediaElements = document.querySelectorAll('video, audio');
-    let count = 0;
+  function reportBlocked(count) {
+    if (count <= 0) return;
+    blockedCount += count;
+    try {
+      chrome.runtime.sendMessage({ type: 'MEDIA_BLOCKED', count: count });
+    } catch (e) {
+      // Extension context may be invalidated
+    }
+  }
 
-    mediaElements.forEach((el) => {
+  function blockElements(elements) {
+    let count = 0;
+    elements.forEach((el) => {
       if (pauseMedia(el)) {
         count++;
       }
     });
+    reportBlocked(count);
+  }
 
-    if (count > 0) {
-      blockedCount += count;
-      try {
-        chrome.runtime.sendMessage({ type: 'MEDIA_BLOCKED', count: count });
-      } catch (e) {
-        // Extension context may be invalidated
-      }
+  function scanAndBlock() {
+    if (!enabled) return;
+    blockElements(document.querySelectorAll('video, audio'));
+  }
+
+  function flushPendingMedia() {
+    flushTimer = null;
+    if (!enabled || pendingMedia.size === 0) {
+      pendingMedia.clear();
+      return;
+    }
+    const batch = Array.from(pendingMedia);
+    pendingMedia.clear();
+    blockElements(batch);
+  }
+
+  function scheduleFlush() {
+    if (flushTimer !== null) return;
+    if (typeof setTimeout === 'function') {
+      flushTimer = setTimeout(flushPendingMedia, FLUSH_DEBOUNCE_MS);
+    } else {
+      flushPendingMedia();
     }
   }
 
-  // Observe DOM for dynamically added media elements
+  function stopObserver() {
+    if (observer) {
+      observer.disconnect();
+      observer = null;
+    }
+    if (flushTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    pendingMedia.clear();
+  }
+
+  // Observe DOM for dynamically added media elements (debounced & incremental —
+  // avoids calling chrome.storage.local.get and rescanning the full document
+  // on every DOM mutation across <all_urls>).
   function startObserver() {
-    const observer = new MutationObserver((mutations) => {
-      let found = false;
-      for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          if (node.tagName === 'VIDEO' || node.tagName === 'AUDIO') {
-            found = true;
-          }
-          // Check children of added nodes
-          if (node.querySelectorAll) {
+    if (observer || !enabled) return observer;
+    observer = new MutationObserver((mutations) => {
+      if (!enabled) return;
+      let queued = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const added = mutations[i].addedNodes;
+        for (let j = 0; j < added.length; j++) {
+          const node = added[j];
+          if (!node || node.nodeType !== 1) continue;
+          const tag = node.tagName;
+          if (tag === 'VIDEO' || tag === 'AUDIO') {
+            pendingMedia.add(node);
+            queued = true;
+          } else if (node.childElementCount !== 0 && node.querySelectorAll) {
             const nested = node.querySelectorAll('video, audio');
-            if (nested.length > 0) found = true;
+            for (let k = 0; k < nested.length; k++) {
+              pendingMedia.add(nested[k]);
+              queued = true;
+            }
           }
         }
       }
-      if (found) {
-        isEnabled().then((enabled) => {
-          if (enabled) scanAndBlock();
-        });
+      if (queued) {
+        scheduleFlush();
       }
     });
 
@@ -87,28 +131,29 @@
     return observer;
   }
 
-  // Listen for enable/disable changes
+  // Listen for enable/disable changes and connect/disconnect observer cleanly
   chrome.storage.onChanged.addListener((changes) => {
-    if (changes.isEnabled && changes.isEnabled.newValue === true) {
+    if (!changes.isEnabled) return;
+    enabled = changes.isEnabled.newValue !== false;
+    if (enabled) {
       scanAndBlock();
+      startObserver();
+    } else {
+      stopObserver();
     }
   });
 
-  // Initial scan once DOM is ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      isEnabled().then((enabled) => {
+  // Single initial storage read: wires both initial scan and observer
+  loadEnabled().then((isOn) => {
+    enabled = isOn;
+    if (!enabled) return;
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => {
         if (enabled) scanAndBlock();
-      });
-    });
-  } else {
-    isEnabled().then((enabled) => {
-      if (enabled) scanAndBlock();
-    });
-  }
-
-  // Start observing for dynamic media
-  isEnabled().then((enabled) => {
-    if (enabled) startObserver();
+      }, { once: true });
+    } else {
+      scanAndBlock();
+    }
+    startObserver();
   });
 })();

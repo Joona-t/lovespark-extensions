@@ -9,6 +9,8 @@
   let rulerHeight = 40;
   let rulerOpacity = 0.15;
   let rulerColor = '#e8457c';
+  let rafId = 0;
+  let pendingY = null;
 
   function createRuler() {
     if (ruler) return;
@@ -18,14 +20,16 @@
     ruler.style.cssText = [
       'position: fixed',
       'left: 0',
+      'top: 0',
       'width: 100%',
       'height: ' + rulerHeight + 'px',
       'background: ' + rulerColor,
       'opacity: ' + rulerOpacity,
       'z-index: 2147483646',
       'pointer-events: none',
-      'top: -100px',
-      'transition: top 0.05s linear',
+      'transform: translate3d(0, -100px, 0)',
+      'will-change: transform',
+      'transition: transform 0.05s linear',
       'border-top: 1px solid ' + rulerColor,
       'border-bottom: 1px solid ' + rulerColor
     ].join(';');
@@ -40,11 +44,23 @@
     ruler = null;
   }
 
+  function flushMouseMove() {
+    rafId = 0;
+    if (!active || !ruler || pendingY === null) return;
+    // Position ruler centered on cursor Y via GPU-composited transform
+    const top = pendingY - (rulerHeight / 2);
+    ruler.style.transform = 'translate3d(0, ' + top + 'px, 0)';
+  }
+
   function handleMouseMove(e) {
     if (!ruler) return;
-    // Position ruler centered on cursor Y
-    const top = e.clientY - (rulerHeight / 2);
-    ruler.style.top = top + 'px';
+    pendingY = e.clientY;
+    if (rafId) return;
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(flushMouseMove);
+    } else {
+      flushMouseMove();
+    }
   }
 
   function enable(opts) {
@@ -68,6 +84,11 @@
 
   function disable() {
     active = false;
+    pendingY = null;
+    if (rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
     document.removeEventListener('mousemove', handleMouseMove);
     removeRuler();
   }
@@ -85,7 +106,7 @@
   const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   function applyMotionPref() {
     if (ruler) {
-      ruler.style.transition = motionQuery.matches ? 'none' : 'top 0.05s linear';
+      ruler.style.transition = motionQuery.matches ? 'none' : 'transform 0.05s linear';
     }
   }
   motionQuery.addEventListener('change', applyMotionPref);
