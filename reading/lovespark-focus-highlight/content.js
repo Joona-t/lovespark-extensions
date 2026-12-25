@@ -71,12 +71,34 @@
     overlay.style.opacity = '0';
   }
 
-  function handleMouseMove(e) {
-    const el = e.target.closest(BLOCK_SELECTORS);
+  let lastEl = null;
+  let rafId = 0;
+  let pendingTarget = null;
+
+  function flushMouseMove() {
+    rafId = 0;
+    const target = pendingTarget;
+    pendingTarget = null;
+    if (!active || !target || typeof target.closest !== 'function') return;
+
+    const el = target.closest(BLOCK_SELECTORS);
+    if (el === lastEl) return;
+    lastEl = el;
+
     if (el) {
       updateClipHole(el.getBoundingClientRect());
     } else {
       clearClipHole();
+    }
+  }
+
+  function handleMouseMove(e) {
+    pendingTarget = e.target;
+    if (rafId) return;
+    if (typeof requestAnimationFrame === 'function') {
+      rafId = requestAnimationFrame(flushMouseMove);
+    } else {
+      flushMouseMove();
     }
   }
 
@@ -88,20 +110,35 @@
       return;
     }
     active = true;
+    lastEl = null;
     createOverlay();
     document.addEventListener('mousemove', handleMouseMove, { passive: true });
     document.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
   }
 
   function disable() {
     active = false;
+    lastEl = null;
+    pendingTarget = null;
+    if (rafId && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
     document.removeEventListener('mousemove', handleMouseMove);
     document.removeEventListener('scroll', handleScroll);
+    window.removeEventListener('resize', handleResize);
     removeOverlay();
   }
 
   function handleScroll() {
     // Re-trigger based on element under cursor during scroll
+    lastEl = null;
+    clearClipHole();
+  }
+
+  function handleResize() {
+    lastEl = null;
     clearClipHole();
   }
 
